@@ -1,0 +1,87 @@
+name: erebor
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-erebor_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: postgres
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Falta AUTH_DB_PASSWORD en .env}
+      PORTFOLIO_DB_PASSWORD: ${PORTFOLIO_DB_PASSWORD:?Falta PORTFOLIO_DB_PASSWORD en .env}
+      TZ: Europe/Madrid
+    volumes:
+      # Postgres 18 images keep the data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      - ./services/db/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  auth:
+    <<: *restart
+    build: ./services/auth
+    environment:
+      DATABASE_URL: postgresql+psycopg://erebor_auth:${AUTH_DB_PASSWORD}@db:5432/erebor_auth
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      JWT_TTL_HOURS: ${JWT_TTL_HOURS:-12}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Falta INTERNAL_API_KEY en .env}
+      PORTFOLIO_INTERNAL_URL: http://portfolio:8000
+      TZ: Europe/Madrid
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend]
+
+  portfolio:
+    <<: *restart
+    build: ./services/portfolio
+    environment:
+      DATABASE_URL: postgresql+psycopg://erebor_portfolio:${PORTFOLIO_DB_PASSWORD}@db:5432/erebor_portfolio
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      TZ: Europe/Madrid
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend]
+
+  gateway:
+    <<: *restart
+    build: ./frontend
+    ports:
+      - "${EREBOR_PORT:-8080}:8080"
+    depends_on:
+      auth: { condition: service_healthy }
+      portfolio: { condition: service_healthy }
+    networks: [backend]
+
+  backup:
+    <<: *restart
+    image: postgres:18-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-erebor_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      TZ: Europe/Madrid
+    volumes:
+      - ./services/backup/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend]
+
+volumes:
+  pgdata:
+
+networks:
+  backend:

@@ -1,0 +1,29 @@
+# Agent skills, installed locally (pinned in skills-lock.json)
+.agents/
+.claude/
+
+# Secrets: only the template is versioned
+.env
+.env.*
+!.env.example
+
+# Database dumps written by the backup service
+backups/
+
+# Frontend build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
