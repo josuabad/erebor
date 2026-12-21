@@ -21,7 +21,7 @@ OrderNumber = Annotated[str | None, Field(default=None, max_length=64)]
 def _ticker(value: str) -> str:
     value = value.strip().upper()
     if not TICKER_RE.match(value):
-        raise ValueError("El ticker solo admite letras, números, punto y guion (máx. 16).")
+        raise ValueError("El ticker symbol solo admite letras, números, punto y guion (máx. 16).")
     return value
 
 

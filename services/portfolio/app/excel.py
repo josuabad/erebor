@@ -34,7 +34,7 @@ class Column:
 
 
 # The aliases are the headers of brokers' statements.
-_TICKER = Column("ticker", "Ticker", width=12, required=True, aliases=("Ticker symbol", "Ticket symbol"))
+_TICKER = Column("ticker", "Ticker symbol", width=14, required=True, aliases=("Ticker", "Ticket symbol"))
 _NAME = Column("name", "Nombre", width=32, aliases=("Valor",))
 _TRADE = (
     Column("order_number", "Nº de orden", width=20),

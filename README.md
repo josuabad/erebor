@@ -35,6 +35,7 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
   **FIFO** con la **regla de los dos meses**, estimación de la base del ahorro y aviso del Modelo 720.
 - **Operaciones:** compras, ventas y dividendos, con ISIN validado y el número de orden del bróker.
 - **Excel:** exporta todo o importa muchas operaciones de una vez.
+- **Modo claro y oscuro:** se elige en Ajustes, o sigue el del dispositivo.
 - **Privado:** tus datos no salen de tu casa. No se conecta a internet ni consulta cotizaciones.
 
 | Cartera, filtrada por un activo | Fiscalidad |
@@ -91,8 +92,8 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
 
 | Operación | Campos |
 |-----------|--------|
-| Compra de acción | Fecha, ticker, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
-| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker, mercado, precio (€), importe de la operación (€), importe total (€), número de orden (opcional). La comisión se calcula: total − operación |
+| Compra de acción | Fecha, ticker symbol, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
+| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker symbol, mercado, precio (€), importe de la operación (€), importe total (€), número de orden (opcional). La comisión se calcula: total − operación |
 | Venta | Fecha, activo, títulos, precio (USD; € si es un ETF), cambio USD-EUR (solo acciones), importe bruto (€), importe neto recibido (€), número de orden (opcional) |
 | Dividendo | Fecha, activo, títulos, bruto (€), retención en origen (€), retención en España (€), neto (€) |
 
@@ -110,7 +111,7 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 - Las que ya están registradas (mismos datos) se saltan. Si les faltaba el número de orden y el Excel lo trae, se completa.
 - Si hay algún error, no se guarda nada; EREBOR indica la hoja, la fila y la columna.
 - El importe, el total, el neto y las retenciones pueden ir vacíos, igual que en los formularios.
-- El cambio USD-EUR se deja vacío en los ETFs, cuyo precio va en euros. También se reconocen los títulos de columna Valor, Ticket symbol,
+- El cambio USD-EUR se deja vacío en los ETFs, cuyo precio va en euros. También se reconocen los títulos de columna Ticker, Valor,
   Importe operación e Importe total.
 - La hoja Activos (país y convenio) solo se usa para activos que aún no tienes.
 

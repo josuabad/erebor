@@ -8,16 +8,18 @@ import { Alert, Page, PageHeader, Skeleton, Spinner } from '../components/ui'
 import { api } from '../lib/api'
 import { keys, useData } from '../lib/data'
 import { date } from '../lib/format'
+import { setTheme, useThemeChoice, type ThemeChoice } from '../lib/theme'
 import type { User } from '../lib/types'
 
 export function SettingsPage() {
   const user = useUser()
   return (
     <Page>
-      <PageHeader title="Ajustes" subtitle="Tu cuenta y, si eres administrador, las cuentas de tu familia." />
+      <PageHeader title="Ajustes" subtitle="Tu cuenta, la apariencia y, si eres administrador, las cuentas de tu familia." />
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <ProfileForm />
         <PasswordForm />
+        <Appearance />
       </div>
       {user.role === 'admin' ? (
         <Suspense fallback={<Skeleton height={240} />}>
@@ -34,6 +36,43 @@ function SubmitButton({ pending, label, busy }: { pending: boolean; label: strin
       {pending ? <Spinner /> : null}
       {pending ? busy : label}
     </button>
+  )
+}
+
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'auto', label: 'Automático' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+]
+
+function Appearance() {
+  const choice = useThemeChoice()
+  return (
+    <section className="card card-pad form" style={{ gridColumn: '1 / -1' }} aria-labelledby="theme-title">
+      <h2 className="section-title" id="theme-title">
+        Apariencia
+      </h2>
+      <div>
+        <div className="segmented" role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-hint">
+          {THEMES.map(({ value, label }) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="theme"
+                value={value}
+                checked={choice === value}
+                onChange={() => setTheme(value)}
+                className="sr-only"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <p className="field-hint" id="theme-hint">
+        «Automático» sigue el modo de tu dispositivo. La elección se guarda solo en este navegador.
+      </p>
+    </section>
   )
 }
 

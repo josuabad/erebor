@@ -66,7 +66,7 @@ def _upsert_instrument(db: Session, user: User, body: BuyIn, rename: bool = True
     if body.isin and inst.isin and body.isin != inst.isin:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"{body.ticker} ya tiene el ISIN {inst.isin}. Si es otro activo, usa un ticker distinto.",
+            f"{body.ticker} ya tiene el ISIN {inst.isin}. Si es otro activo, usa un ticker symbol distinto.",
         )
     if body.isin and not inst.isin:
         inst.isin = body.isin

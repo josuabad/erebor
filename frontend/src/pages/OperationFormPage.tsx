@@ -14,8 +14,8 @@ import { NotFoundPage } from './NotFoundPage'
 export type Variant = 'compra-accion' | 'compra-etf' | 'venta' | 'dividendo'
 
 const VARIANTS: Record<Variant, { title: string; text: string; icon: ReactNode }> = {
-  'compra-accion': { title: 'Compra de acciones', text: 'Fecha, ticker, títulos, precio y cambio USD-EUR.', icon: <IconBuy /> },
-  'compra-etf': { title: 'Compra de ETF', text: 'Fecha, títulos, valor, ISIN, ticker, mercado e importes en euros.', icon: <IconLayers /> },
+  'compra-accion': { title: 'Compra de acciones', text: 'Fecha, ticker symbol, títulos, precio y cambio USD-EUR.', icon: <IconBuy /> },
+  'compra-etf': { title: 'Compra de ETF', text: 'Fecha, títulos, valor, ISIN, ticker symbol, mercado e importes en euros.', icon: <IconLayers /> },
   venta: { title: 'Venta', text: 'EREBOR calcula la ganancia o pérdida por FIFO.', icon: <IconSell /> },
   dividendo: { title: 'Dividendo', text: 'Bruto, retención en origen, en España y neto.', icon: <IconCoins /> },
 }

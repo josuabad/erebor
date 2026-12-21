@@ -92,6 +92,14 @@ def test_broker_headers_are_understood():
     assert row["fx_rate"] is None
 
 
+@pytest.mark.parametrize("header", ["Ticker symbol", "TICKER_SYMBOL", "Ticker", "TICKET_SYMBOL"])
+def test_ticker_headers_old_and_new(header):
+    parsed = parse_workbook(
+        workbook("Ventas", ["Fecha", header, "Títulos", "Precio"], ["01/01/2026", "MSFT", 1, 100])
+    )
+    assert parsed.errors == [] and parsed.rows["sells"][0][1]["ticker"] == "MSFT"
+
+
 @pytest.mark.parametrize("content", [b"", b"hola", workbook("Hoja1", ["Fecha"])])
 def test_unusable_files(content):
     with pytest.raises(WorkbookError):

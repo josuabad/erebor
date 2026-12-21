@@ -72,7 +72,7 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
         <legend>Acción</legend>
         <div className="form-grid">
           <Field.Root error={e.ticker}>
-            <Field.Label>Ticker</Field.Label>
+            <Field.Label>Ticker symbol</Field.Label>
             <Field.Input
               name="ticker"
               value={ticker}

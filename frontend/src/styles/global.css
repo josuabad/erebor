@@ -48,8 +48,9 @@
   --duration-move: 380ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* public/theme.js sets data-theme from the choice in Ajustes or the system. Paper is always light. */
+@media screen {
+  :root[data-theme='dark'] {
     color-scheme: dark;
     --bg: #0e0d0b;
     --surface-1: #171512;
@@ -737,7 +738,7 @@ a.ticker:hover .ticker-symbol {
   color: var(--text);
 }
 
-/* Segmented control made of links (tabs that live in the URL) */
+/* Segmented control made of links (tabs that live in the URL) or of radios */
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -748,7 +749,8 @@ a.ticker:hover .ticker-symbol {
   background: var(--surface-2);
 }
 
-.segmented a {
+.segmented a,
+.segmented label {
   padding: 6px 14px;
   border-radius: 7px;
   color: var(--text-2);
@@ -760,11 +762,22 @@ a.ticker:hover .ticker-symbol {
     color 120ms ease;
 }
 
-.segmented a:hover {
+.segmented a:hover,
+.segmented label:hover {
   color: var(--text);
 }
 
-.segmented a[aria-current='page'] {
+.segmented label {
+  cursor: pointer;
+}
+
+.segmented label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.segmented a[aria-current='page'],
+.segmented label:has(:checked) {
   background: var(--surface-1);
   box-shadow: var(--shadow-1);
   color: var(--text);
