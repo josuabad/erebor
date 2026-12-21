@@ -48,9 +48,10 @@
   --duration-move: 380ms;
 }
 
-/* public/theme.js sets data-theme from the choice in Ajustes or the system. Paper is always light. */
+/* public/theme.js sets data-theme from the choice in Ajustes or the system.
+   Paper and the login page (half dark, half light) never change with it. */
 @media screen {
-  :root[data-theme='dark'] {
+  :root[data-theme='dark']:not(:has(.login)) {
     color-scheme: dark;
     --bg: #0e0d0b;
     --surface-1: #171512;

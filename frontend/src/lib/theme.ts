@@ -5,7 +5,7 @@ export type ThemeChoice = 'auto' | 'light' | 'dark'
 // Storage key and event name shared with public/theme.js, which applies the theme.
 const KEY = 'erebor-theme'
 
-/** Saved per browser, not per user: it also applies to the login page. */
+/** Saved per browser, not per user. The login page ignores it (see global.css). */
 export function setTheme(choice: ThemeChoice) {
   try {
     localStorage.setItem(KEY, choice)
