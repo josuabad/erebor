@@ -20,13 +20,15 @@ function messageFrom(detail: FastApiDetail | undefined, status: number): string 
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  // Files travel as they are, with their own content type.
+  const file = init.body instanceof Blob ? init.body : null
   let response: Response
   try {
     response = await fetch(path, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: init.body === undefined || file ? undefined : { 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : file ?? JSON.stringify(init.body),
     })
   } catch {
     throw new ApiError(0, messageFrom(undefined, 0))

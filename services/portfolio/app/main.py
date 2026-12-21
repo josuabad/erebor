@@ -5,11 +5,12 @@ from sqlalchemy import delete
 
 from .deps import DB, internal_only
 from .models import Buy, Dividend, Instrument, Sell
-from .routers import operations, reports
+from .routers import excel, operations, reports
 
 app = FastAPI(title="EREBOR portfolio", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(operations.router)
 app.include_router(reports.router)
+app.include_router(excel.router)
 
 
 @app.get("/health")

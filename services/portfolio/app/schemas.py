@@ -15,6 +15,7 @@ Price = Annotated[Decimal, Field(ge=0, max_digits=20, decimal_places=8)]
 FxRate = Annotated[Decimal, Field(gt=0, max_digits=20, decimal_places=8)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 Notes = Annotated[str | None, Field(default=None, max_length=1000)]
+OrderNumber = Annotated[str | None, Field(default=None, max_length=64)]
 
 
 def _ticker(value: str) -> str:
@@ -77,6 +78,7 @@ class BuyIn(BaseModel):
     fx_rate: FxRate
     amount_eur: Money
     total_eur: Money
+    order_number: OrderNumber
     notes: Notes
 
     check_ticker = field_validator("ticker")(_ticker)
@@ -104,6 +106,7 @@ class BuyOut(BaseModel):
     amount_eur: Decimal
     total_eur: Decimal
     fees_eur: Decimal
+    order_number: str | None
     notes: str | None
 
 
@@ -118,6 +121,7 @@ class SellIn(BaseModel):
     fx_rate: FxRate
     amount_eur: Money
     total_eur: Money
+    order_number: OrderNumber
     notes: Notes
 
     check_date = field_validator("trade_date")(_not_future)
@@ -141,6 +145,7 @@ class SellOut(BaseModel):
     amount_eur: Decimal
     total_eur: Decimal
     fees_eur: Decimal
+    order_number: str | None
     notes: str | None
     # Fiscal result (FIFO), filled in by the service.
     cost_eur: Decimal | None = None
@@ -184,3 +189,19 @@ class DividendOut(BaseModel):
     withholding_origin_eur: Decimal
     withholding_dest_eur: Decimal
     notes: str | None
+
+
+# --------------------------------------------------------------------------- import
+
+
+class ImportCounts(BaseModel):
+    buys: int = 0
+    sells: int = 0
+    dividends: int = 0
+
+
+class ImportReport(BaseModel):
+    added: ImportCounts = Field(default_factory=ImportCounts)
+    skipped: ImportCounts = Field(default_factory=ImportCounts)  # already registered
+    order_numbers_filled: int = 0
+    errors: list[str] = Field(default_factory=list)

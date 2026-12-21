@@ -35,6 +35,10 @@ class Client:
             raise AssertionError(f"{method} {path} -> {status}, expected {expect}: {payload}")
         return payload
 
+    def raw(self, method: str, path: str, data: bytes | None = None) -> bytes:
+        with self.opener.open(urllib.request.Request(BASE + path, data=data, method=method)) as resp:
+            return resp.read()
+
 
 def check(condition: bool, message: str) -> None:
     if not condition:
@@ -60,12 +64,16 @@ def main() -> None:
     print("  ok  non-admin cannot list users")
 
     try:
+        empty = user.call("GET", "/api/portfolio/summary", expect=200)
+        check(empty["quarters"] == [] and empty["totals"]["earned_total"] == "0.00", "empty portfolio has no quarters")
+
         buy = {
             "kind": "STOCK", "ticker": "msft", "trade_date": "2024-01-10", "shares": "10", "price": "100",
-            "fx_rate": "0.92", "amount_eur": "920.00", "total_eur": "925.00",
+            "fx_rate": "0.92", "amount_eur": "920.00", "total_eur": "925.00", "order_number": "ORD-1",
         }
         b1 = user.call("POST", "/api/portfolio/buys", buy, expect=201)
         check(b1["instrument"]["ticker"] == "MSFT" and b1["fees_eur"] == "5.00", "stock buy registered")
+        check(b1["order_number"] == "ORD-1", "order number saved")
 
         user.call("POST", "/api/portfolio/buys", {**buy, "kind": "ETF", "isin": "IE00B4L5Y983"}, expect=409)
         print("  ok  same ticker with another kind is rejected")
@@ -109,10 +117,43 @@ def main() -> None:
         check(report["estimate"]["savings_base"] == "64.50", "savings base = 57 + 7.50")
         summary = user.call("GET", "/api/portfolio/summary", expect=200)
         check(summary["totals"]["positions"] == 2, "summary lists both positions")
+        quarters = {(q["year"], q["quarter"]): q for q in summary["quarters"]}
+        check(quarters[2024, 1]["invested_eur"] == "1850.00", "quarterly investment adds both buys")
+        check(
+            quarters[2025, 2]["earned_eur"] == "57.00" and quarters[2025, 1]["earned_eur"] == "5.42",
+            "quarterly earnings: sale gain and net dividend",
+        )
+        check(summary["totals"]["earned_total"] == "62.42", "total earned = 57 + 5.42")
         detail = user.call("GET", f"/api/portfolio/instruments/{iid}/detail", expect=200)
         check(detail["shares"] == "6", "instrument detail holds 6 shares")
         holdings = user.call("GET", "/api/portfolio/holdings?on=2024-03-01", expect=200)
         check(holdings.get(str(iid)) == "10.00000000" or holdings.get(str(iid)) == "10", "holdings on a date")
+
+        only = user.call("GET", f"/api/portfolio/summary?instrument={iid}", expect=200)
+        check(
+            only["totals"]["invested_eur"] == "555.00" and only["totals"]["earned_total"] == "62.42"
+            and only["totals"]["fees_eur"] == "10.00" and only["totals"]["weight"] == "0.3750",
+            "summary filtered by one asset",
+        )
+        etfs = user.call("GET", "/api/portfolio/summary?kind=ETF", expect=200)
+        check([p["instrument"]["ticker"] for p in etfs["positions"]] == ["IWDA"], "summary filtered by kind")
+
+        exported = user.raw("GET", "/api/portfolio/export")
+        report = json.loads(user.raw("POST", "/api/portfolio/import", exported))
+        check(
+            report["added"] == {"buys": 0, "sells": 0, "dividends": 0}
+            and report["skipped"] == {"buys": 2, "sells": 1, "dividends": 1} and not report["errors"],
+            "importing your own export adds nothing",
+        )
+        before = user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"]
+        for kind in ("dividends", "sells", "buys"):
+            for op in user.call("GET", f"/api/portfolio/{kind}", expect=200):
+                user.call("DELETE", f"/api/portfolio/{kind}/{op['id']}", expect=204)
+        preview = json.loads(user.raw("POST", "/api/portfolio/import?dry_run=true", exported))
+        check(preview["added"] == {"buys": 2, "sells": 1, "dividends": 1}, "import preview counts the operations")
+        check(user.call("GET", "/api/portfolio/buys", expect=200) == [], "import preview saves nothing")
+        user.raw("POST", "/api/portfolio/import", exported)
+        check(user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"] == before, "export and import round trip")
 
         # Data is per user: the admin sees nothing of it.
         check(admin.call("GET", "/api/portfolio/buys", expect=200) == [], "portfolios are isolated per user")

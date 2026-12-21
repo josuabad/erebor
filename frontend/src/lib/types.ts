@@ -33,6 +33,7 @@ export interface Buy {
   amount_eur: Decimal
   total_eur: Decimal
   fees_eur: Decimal
+  order_number: string | null
   notes: string | null
 }
 
@@ -75,21 +76,51 @@ export interface MonthDividends {
   dest: Decimal
 }
 
+export interface QuarterTotals {
+  year: number
+  quarter: number
+  /** Purchases with commissions; sales are not subtracted. */
+  invested_eur: Decimal
+  /** Real gain of the sales, not the IRPF computable one. */
+  sales_gain_eur: Decimal
+  dividends_net_eur: Decimal
+  earned_eur: Decimal
+}
+
 export interface Summary {
   totals: {
     invested_eur: Decimal
+    /** Share of the whole portfolio: 1 without filters. */
+    weight: Decimal
+    fees_eur: Decimal
     positions: number
     instruments: number
     dividends_net_total: Decimal
     dividends_gross_total: Decimal
     dividends_net_12m: Decimal
     realized_total: Decimal
+    earned_total: Decimal
+    sales_gain_total: Decimal
   }
   invested_by_kind: Record<Kind, Decimal>
   positions: Position[]
   dividends_by_month: MonthDividends[]
   realized_by_year: { year: number; computable_eur: Decimal }[]
+  quarters: QuarterTotals[]
   years: number[]
+}
+
+export interface ImportCounts {
+  buys: number
+  sells: number
+  dividends: number
+}
+
+export interface ImportReport {
+  added: ImportCounts
+  skipped: ImportCounts
+  order_numbers_filled: number
+  errors: string[]
 }
 
 export interface Lot {

@@ -1,6 +1,6 @@
 import { Suspense, ViewTransition } from 'react'
 import { ConfirmButton, useToast } from '../components/feedback'
-import { IconBuy, IconCoins, IconEdit, IconPlus, IconSell, IconTrash } from '../components/icons'
+import { IconBuy, IconCoins, IconEdit, IconPlus, IconSell, IconSheet, IconTrash } from '../components/icons'
 import { Empty, KindBadge, Page, PageHeader, PageSkeleton, Reveal, Ticker } from '../components/ui'
 import { api } from '../lib/api'
 import { keys, prefetch, refreshPortfolio, useData } from '../lib/data'
@@ -29,10 +29,16 @@ export function OperationsPage() {
         title="Operaciones"
         subtitle="Todo lo que has registrado. Edita o elimina cualquier operación: EREBOR recalcula el FIFO al instante."
         actions={
-          <Link href="/operaciones/nueva" transition="nav-forward" className="btn btn-primary">
-            <IconPlus />
-            Nueva Operación
-          </Link>
+          <>
+            <Link href="/operaciones/excel" transition="nav-forward" className="btn btn-secondary">
+              <IconSheet />
+              Exportar o Importar
+            </Link>
+            <Link href="/operaciones/nueva" transition="nav-forward" className="btn btn-primary">
+              <IconPlus />
+              Nueva Operación
+            </Link>
+          </>
         }
       />
       <div className="toolbar">
@@ -135,6 +141,18 @@ function EmptyOps({ kind, year }: { kind: OpTab; year: string | null }) {
   )
 }
 
+function OrderNumber({ value }: { value: string | null }) {
+  if (!value) return null
+  return (
+    <span className="cell-sub">
+      Orden{' '}
+      <span className="mono" translate="no">
+        {value}
+      </span>
+    </span>
+  )
+}
+
 // ------------------------------------------------------------------ buys
 
 function BuysTable({ year }: { year: string | null }) {
@@ -184,7 +202,10 @@ function BuyRow({ buy }: { buy: Buy }) {
   const remove = useDelete(`/api/portfolio/buys/${buy.id}`, 'Compra eliminada')
   return (
     <tr>
-      <td className="num">{date(buy.trade_date)}</td>
+      <td className="num">
+        {date(buy.trade_date)}
+        <OrderNumber value={buy.order_number} />
+      </td>
       <td>
         <div className="hstack" style={{ gap: 8, flexWrap: 'nowrap' }}>
           <Ticker
@@ -266,7 +287,10 @@ function SellRow({ sell }: { sell: Sell }) {
   const deferred = sell.computable_eur !== null && sell.gain_eur !== null && sell.computable_eur !== sell.gain_eur
   return (
     <tr>
-      <td className="num">{date(sell.trade_date)}</td>
+      <td className="num">
+        {date(sell.trade_date)}
+        <OrderNumber value={sell.order_number} />
+      </td>
       <td>
         <Ticker instrument={sell.instrument} href={`/activos/${sell.instrument.id}`} showName={false} />
       </td>

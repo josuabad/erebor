@@ -52,6 +52,7 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
         fx_rate: r.decimal('fx_rate', { positive: true }),
         amount_eur: amountValue,
         total_eur: totalValue,
+        order_number: r.text('order_number') || null,
         notes: r.text('notes') || null,
       }
     },
@@ -176,8 +177,22 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
       </dl>
 
       <Field.Root>
+        <Field.Label optional="opcional">Número de orden</Field.Label>
+        <Field.Input
+          name="order_number"
+          defaultValue={initial?.order_number ?? ''}
+          maxLength={64}
+          spellCheck={false}
+          className="input mono"
+          placeholder="0123456789…"
+          translate="no"
+        />
+        <Field.Hint>El que da tu bróker, para localizar la operación en su extracto.</Field.Hint>
+      </Field.Root>
+
+      <Field.Root>
         <Field.Label optional="opcional">Notas</Field.Label>
-        <Field.Textarea name="notes" defaultValue={initial?.notes ?? ''} maxLength={1000} placeholder="Bróker, número de orden…" />
+        <Field.Textarea name="notes" defaultValue={initial?.notes ?? ''} maxLength={1000} placeholder="Bróker, motivo…" />
       </Field.Root>
     </FormShell>
   )

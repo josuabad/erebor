@@ -142,6 +142,7 @@ def _apply_buy(buy: Buy, body: BuyIn, inst: Instrument) -> None:
     buy.fx_rate = body.fx_rate
     buy.amount_eur = body.amount_eur
     buy.total_eur = body.total_eur
+    buy.order_number = (body.order_number or "").strip() or None
     buy.notes = (body.notes or "").strip() or None
 
 
@@ -217,6 +218,7 @@ def _apply_sell(sell: Sell, body: SellIn) -> None:
     sell.fx_rate = body.fx_rate
     sell.amount_eur = body.amount_eur
     sell.total_eur = body.total_eur
+    sell.order_number = (body.order_number or "").strip() or None
     sell.notes = (body.notes or "").strip() or None
 
 

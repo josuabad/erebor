@@ -7,7 +7,8 @@ from typing import Annotated
 import httpx
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -145,8 +146,18 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> User:
 
 
 @app.post("/api/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response) -> None:
+def logout(request: Request, response: Response, db: DB) -> None:
     clear_session_cookie(response)
+    # Recording the logout is what triggers a backup. It must never keep anyone from logging out.
+    try:
+        claims = decode_token(request.cookies.get(settings.cookie_name) or "")
+        user_id = uuid.UUID(claims["sub"])
+        db.execute(update(User).where(User.id == user_id).values(last_logout_at=datetime.now(UTC)))
+        db.commit()
+    except (jwt.PyJWTError, ValueError):
+        pass  # No valid session: nothing to record.
+    except SQLAlchemyError as exc:
+        log.error("Could not record the logout: %s", exc)
 
 
 @app.get("/api/auth/me", response_model=UserOut)

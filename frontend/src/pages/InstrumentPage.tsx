@@ -7,12 +7,12 @@ import { api } from '../lib/api'
 import { keys, refreshPortfolio, useData } from '../lib/data'
 import { date, eur, num, parseDecimal, pct, signed, toInput, usd } from '../lib/format'
 import { Link } from '../lib/router'
-import type { Instrument, InstrumentDetail } from '../lib/types'
+import type { Buy, Instrument, InstrumentDetail } from '../lib/types'
 
 export function InstrumentPage({ id }: { id: string }) {
   return (
     <Page>
-      <BackLink href="/">Panel</BackLink>
+      <BackLink href="/cartera">Cartera</BackLink>
       <Suspense fallback={<PageSkeleton />}>
         <Reveal>
           <InstrumentContent id={id} />
@@ -23,6 +23,8 @@ export function InstrumentPage({ id }: { id: string }) {
 }
 
 type HistoryRow = { key: string; date: string; label: string; shares: string; amount: string; extra: string; href: string }
+
+const orderText = (op: Buy) => (op.order_number ? ` · orden ${op.order_number}` : '')
 
 function InstrumentContent({ id }: { id: string }) {
   const d = useData<InstrumentDetail>(keys.detail(id))
@@ -37,7 +39,7 @@ function InstrumentContent({ id }: { id: string }) {
       label: 'Compra',
       shares: `+${num(b.shares)}`,
       amount: eur(b.total_eur),
-      extra: `${usd(b.price)} · cambio ${toInput(b.fx_rate)}`,
+      extra: `${usd(b.price)} · cambio ${toInput(b.fx_rate)}${orderText(b)}`,
       href: `/operaciones/compras/${b.id}?volver=${back}`,
     })),
     ...d.sells.map((s) => ({
@@ -46,7 +48,7 @@ function InstrumentContent({ id }: { id: string }) {
       label: 'Venta',
       shares: `−${num(s.shares)}`,
       amount: eur(s.total_eur),
-      extra: `Ganancia ${signed(s.gain_eur ?? 0)}`,
+      extra: `Ganancia ${signed(s.gain_eur ?? 0)}${orderText(s)}`,
       href: `/operaciones/ventas/${s.id}?volver=${back}`,
     })),
     ...d.dividends.map((v) => ({

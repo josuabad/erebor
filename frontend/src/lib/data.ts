@@ -1,5 +1,6 @@
 import useSWR, { mutate, preload } from 'swr'
 import { fetcher } from './api'
+import type { Kind } from './types'
 
 /** Suspense-backed read: the nearest <Suspense> shows its fallback until data arrives. */
 export function useData<T>(key: string): T {
@@ -23,6 +24,12 @@ export const refreshPortfolio = () =>
 
 export const keys = {
   summary: '/api/portfolio/summary',
+  /** Same metrics for part of the portfolio. Without filters it is the same key as `summary`. */
+  filteredSummary: (kind: Kind | null, ids: number[]) => {
+    const query = new URLSearchParams(kind ? { kind } : undefined)
+    for (const id of ids) query.append('instrument', String(id))
+    return query.size ? `/api/portfolio/summary?${query}` : '/api/portfolio/summary'
+  },
   instruments: '/api/portfolio/instruments',
   buys: (year: string | null) => `/api/portfolio/buys${year ? `?year=${year}` : ''}`,
   sells: (year: string | null) => `/api/portfolio/sells${year ? `?year=${year}` : ''}`,

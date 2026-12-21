@@ -41,6 +41,7 @@ class Buy(_Operation, Base):
 
     instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="RESTRICT"), index=True)
     trade_date: Mapped[date] = mapped_column(Date)
+    order_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     shares: Mapped[Decimal] = mapped_column(Shares)
     price: Mapped[Decimal] = mapped_column(Rate)  # USD per share
     fx_rate: Mapped[Decimal] = mapped_column(Rate)  # EUR per 1 USD
@@ -59,6 +60,7 @@ class Sell(_Operation, Base):
 
     instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="RESTRICT"), index=True)
     trade_date: Mapped[date] = mapped_column(Date)
+    order_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     shares: Mapped[Decimal] = mapped_column(Shares)
     price: Mapped[Decimal] = mapped_column(Rate)
     fx_rate: Mapped[Decimal] = mapped_column(Rate)

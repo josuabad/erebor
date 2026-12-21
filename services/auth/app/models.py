@@ -22,3 +22,5 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The backup service polls this column and dumps the databases after each logout.
+    last_logout_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

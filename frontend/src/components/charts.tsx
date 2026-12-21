@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { eur, eurCompact, monthLong, monthShort, pct } from '../lib/format'
-import type { MonthDividends, Position } from '../lib/types'
+import { eur, eurCompact, monthLong, monthShort, pct, signed } from '../lib/format'
+import type { MonthDividends, Position, QuarterTotals } from '../lib/types'
 
 // ------------------------------------------------------------------ helpers
 
@@ -23,6 +23,15 @@ function columnPath(x: number, y: number, w: number, h: number, round: boolean) 
   if (h <= 0) return ''
   const r = round ? Math.min(4, w / 2, h) : 0
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
+}
+
+/** Like niceScale, but the axis goes below zero when the data does (0 is always a tick). */
+function signedScale(min: number, max: number): number[] {
+  if (min >= 0) return niceScale(max)
+  const step = niceScale(Math.max(max, 0) - min)[1]!
+  const first = Math.floor(min / step)
+  const last = Math.ceil(Math.max(max, 0) / step)
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
 }
 
 /** Width of an element, tracked with ResizeObserver (read in an effect, never during render). */
@@ -235,6 +244,311 @@ export function AllocationBars({ positions }: { positions: Position[] }) {
           </span>
         </div>
       ))}
+    </div>
+  )
+}
+
+const PIE_COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', 'var(--series-5)']
+
+/** Pie sector from `start` to `end` (fractions of the whole, clockwise from 12 o'clock). */
+function slicePath(c: number, r: number, start: number, end: number) {
+  const at = (f: number) => `${c + r * Math.sin(2 * Math.PI * f)},${c - r * Math.cos(2 * Math.PI * f)}`
+  // A full circle has the same start and end point: draw it as two halves.
+  if (end - start > 0.9999) return `M${c},${c - r}A${r},${r} 0 1 1 ${c},${c + r}A${r},${r} 0 1 1 ${c},${c - r}Z`
+  return `M${c},${c}L${at(start)}A${r},${r} 0 ${end - start > 0.5 ? 1 : 0} 1 ${at(end)}Z`
+}
+
+/** Every open position by cost: the five largest plus "Otros"; the table lists them all. */
+export function AllocationPie({ positions }: { positions: Position[] }) {
+  const [active, setActive] = useState<number | null>(null)
+  const total = positions.reduce((s, p) => s + Number(p.cost_eur), 0)
+  if (total <= 0) return null
+
+  const rest = positions.slice(PIE_COLORS.length)
+  const parts = positions.slice(0, PIE_COLORS.length).map((p, i) => ({
+    key: String(p.instrument.id),
+    label: p.instrument.ticker,
+    name: p.instrument.name,
+    value: Number(p.cost_eur),
+    color: PIE_COLORS[i]!,
+  }))
+  if (rest.length) {
+    parts.push({
+      key: 'rest',
+      label: `Otros (${rest.length})`,
+      name: null,
+      value: rest.reduce((s, p) => s + Number(p.cost_eur), 0),
+      color: 'var(--series-other)',
+    })
+  }
+  const slices = parts.map((p, i) => {
+    const start = parts.slice(0, i).reduce((s, q) => s + q.value, 0) / total
+    return { ...p, start, end: start + p.value / total }
+  })
+  const SIZE = 240
+  const R = 116
+  const current = active === null ? null : slices[active]
+  const mid = current ? Math.PI * (current.start + current.end) : 0
+
+  return (
+    <div className="chart">
+      <div className="pie" data-active={current ? '' : undefined}>
+        <div className="pie-plot">
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="group" aria-label="Peso de cada activo sobre el capital invertido">
+            {slices.map((s, i) =>
+              s.value > 0 ? (
+                <path
+                  key={s.key}
+                  className="slice"
+                  d={slicePath(SIZE / 2, R, s.start, s.end)}
+                  fill={s.color}
+                  role="img"
+                  tabIndex={0}
+                  data-active={i === active ? '' : undefined}
+                  aria-label={`${s.label}: ${eur(s.value)}, ${pct(s.value / total)}`}
+                  onPointerEnter={() => setActive(i)}
+                  onPointerLeave={() => setActive(null)}
+                  onFocus={() => setActive(i)}
+                  onBlur={() => setActive(null)}
+                />
+              ) : null,
+            )}
+          </svg>
+          {current ? (
+            <div
+              className="chart-tooltip"
+              style={{
+                left: `${50 + ((R * 0.6 * Math.sin(mid)) / SIZE) * 100}%`,
+                top: `${50 - ((R * 0.6 * Math.cos(mid)) / SIZE) * 100}%`,
+              }}
+            >
+              <strong translate="no">{current.label}</strong>
+              <div className="tooltip-row">
+                <span>Invertido</span>
+                <span className="num">{eur(current.value)}</span>
+              </div>
+              <div className="tooltip-row">
+                <span>Peso</span>
+                <span className="num">{pct(current.value / total)}</span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <ul className="pie-legend">
+          {slices.map((s, i) => (
+            <li key={s.key} onPointerEnter={() => setActive(i)} onPointerLeave={() => setActive(null)}>
+              <span className="swatch" style={{ background: s.color }} aria-hidden="true" />
+              <span className="ticker">
+                <span className="ticker-symbol" translate="no">
+                  {s.label}
+                </span>
+                {s.name ? <span className="ticker-name">{s.name}</span> : null}
+              </span>
+              <span className="num">{eur(s.value)}</span>
+              <span className="num">{pct(s.value / total)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <details className="table-toggle">
+        <summary>Ver tabla de datos</summary>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Activo</th>
+                <th scope="col" className="r">Invertido</th>
+                <th scope="col" className="r">Peso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {positions.map((p) => (
+                <tr key={p.instrument.id}>
+                  <td translate="no">{p.instrument.ticker}</td>
+                  <td className="r num">{eur(p.cost_eur)}</td>
+                  <td className="r num">{pct(p.weight)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ money per quarter
+
+const QUARTER_METRICS = {
+  invested: { label: 'Invertido', color: 'var(--series-1)', format: eur },
+  earned: { label: 'Ganado', color: 'var(--series-3)', format: signed },
+} as const
+
+/** Four columns (T1-T4) of one year. "earned" may be negative and breaks down into sales and dividends. */
+export function QuarterChart({
+  year,
+  quarters,
+  metric,
+}: {
+  year: number
+  quarters: QuarterTotals[]
+  metric: keyof typeof QUARTER_METRICS
+}) {
+  const [hover, setHover] = useState<number | null>(null)
+  const [ref, measured] = useWidth<HTMLDivElement>(480)
+  const { label, color, format } = QUARTER_METRICS[metric]
+  const data = [1, 2, 3, 4].map((quarter, index) => {
+    const q = quarters.find((x) => x.year === year && x.quarter === quarter)
+    return {
+      index,
+      name: `T${quarter}`,
+      value: Number((metric === 'invested' ? q?.invested_eur : q?.earned_eur) ?? 0),
+      sales: Number(q?.sales_gain_eur ?? 0),
+      dividends: Number(q?.dividends_net_eur ?? 0),
+    }
+  })
+  const values = data.map((d) => d.value)
+  const ticks = signedScale(Math.min(...values), Math.max(...values))
+  const bottom = ticks[0]!
+  const top = ticks[ticks.length - 1]!
+
+  const W = Math.max(240, measured)
+  const H = 220
+  // Room above and below the plot for the value printed at the end of each column.
+  const pad = { l: 60, r: 4, t: 22, b: bottom < 0 ? 42 : 26 }
+  const plotH = H - pad.t - pad.b
+  const band = (W - pad.l - pad.r) / 4
+  const barW = Math.min(44, band * 0.5)
+  const y = (v: number) => pad.t + ((top - v) / (top - bottom)) * plotH
+  const active = hover === null ? null : data[hover]!
+
+  return (
+    <div className="chart" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`${label} por trimestre en ${year}`}>
+        {(values.some(Boolean) ? ticks : [0]).map((t) => (
+          <g key={t} aria-hidden="true">
+            <line className={t === 0 ? 'baseline' : 'gridline'} x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} />
+            <text className="tick" x={pad.l - 8} y={y(t)} dy="0.32em" textAnchor="end">
+              {tickLabel(t)}
+            </text>
+          </g>
+        ))}
+        {data.map((d) => {
+          const center = pad.l + d.index * band + band / 2
+          const h = Math.abs(y(d.value) - y(0))
+          const negative = d.value < 0
+          return (
+            <g key={d.name}>
+              <path
+                d={columnPath(center - barW / 2, y(0) - h, barW, h, true)}
+                // Below zero the same column hangs from the baseline.
+                transform={negative ? `matrix(1 0 0 -1 0 ${2 * y(0)})` : undefined}
+                fill={color}
+              />
+              {/* On the narrowest phones neighbouring labels would collide: tooltip and table carry the values. */}
+              {d.value !== 0 && band >= 56 ? (
+                <text
+                  className="bar-value"
+                  x={center}
+                  y={y(d.value) + (negative ? 15 : -7)}
+                  textAnchor="middle"
+                  aria-hidden="true"
+                >
+                  {eurCompact(d.value)}
+                </text>
+              ) : null}
+              <text className="tick" x={center} y={H - 6} textAnchor="middle" aria-hidden="true">
+                {d.name}
+              </text>
+              <rect
+                className="hit"
+                x={pad.l + d.index * band}
+                y={pad.t}
+                width={band}
+                height={plotH}
+                rx={6}
+                tabIndex={0}
+                role="img"
+                aria-label={
+                  metric === 'earned'
+                    ? `${d.name} ${year}: ${format(d.value)}; ventas ${signed(d.sales)}, dividendos netos ${eur(d.dividends)}`
+                    : `${d.name} ${year}: ${format(d.value)}`
+                }
+                onPointerEnter={() => setHover(d.index)}
+                onPointerLeave={() => setHover(null)}
+                onFocus={() => setHover(d.index)}
+                onBlur={() => setHover(null)}
+              />
+            </g>
+          )
+        })}
+      </svg>
+      {active ? (
+        <div
+          className="chart-tooltip"
+          style={{
+            // Keeps the tooltip inside the card on phones.
+            left: Math.min(Math.max(pad.l + active.index * band + band / 2, 100), W - 100),
+            top: y(Math.max(active.value, 0)) - 12,
+          }}
+        >
+          <strong>
+            {active.name} {year}
+          </strong>
+          <div className="tooltip-row">
+            <span>
+              <span className="swatch" style={{ background: color }} />
+              {label}
+            </span>
+            <span className="num">{format(active.value)}</span>
+          </div>
+          {metric === 'earned' ? (
+            <>
+              <div className="tooltip-row">
+                <span>Ventas</span>
+                <span className="num">{signed(active.sales)}</span>
+              </div>
+              <div className="tooltip-row">
+                <span>Dividendos</span>
+                <span className="num">{eur(active.dividends)}</span>
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <details className="table-toggle">
+        <summary>Ver tabla de datos</summary>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Trimestre</th>
+                {metric === 'earned' ? (
+                  <>
+                    <th scope="col" className="r">Ventas</th>
+                    <th scope="col" className="r">Dividendos</th>
+                  </>
+                ) : null}
+                <th scope="col" className="r">{label}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.name}>
+                  <td>{d.name}</td>
+                  {metric === 'earned' ? (
+                    <>
+                      <td className="r num">{signed(d.sales)}</td>
+                      <td className="r num">{eur(d.dividends)}</td>
+                    </>
+                  ) : null}
+                  <td className="r num">{format(d.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   )
 }

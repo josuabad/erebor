@@ -3,7 +3,10 @@
 Registro de compras, ventas y dividendos de **acciones y ETFs**, pensado para la declaración de la renta en España (IRPF).
 Cada miembro de la familia tiene su propia cuenta y su propia cartera.
 
-- Compras de acciones y de ETFs (con ISIN validado), ventas y dividendos.
+- **Inicio** con lo invertido y lo ganado (en total y por trimestre) y el reparto de la cartera.
+- Compras de acciones y de ETFs (con ISIN validado), ventas y dividendos, con el número de orden del bróker.
+- **Cartera** con filtros por tipo y por activo: todas las métricas se recalculan para lo que elijas.
+- Exportación e importación en **Excel** (Operaciones → Exportar o Importar).
 - Posiciones a coste **FIFO**, lotes vivos e historial por activo.
 - Informe fiscal por ejercicio: dividendos (bruto, retenciones, deducción por doble imposición), ganancias y pérdidas
   patrimoniales con la **regla de los dos meses**, estimación de la base del ahorro y aviso del Modelo 720.
@@ -15,7 +18,7 @@ Cada miembro de la familia tiene su propia cuenta y su propia cartera.
 navegador ──▶ gateway (nginx + React)  :8080
                  ├── /api/auth/*       ──▶ auth       (Python/FastAPI) ──▶ Postgres 18 · base erebor_auth
                  └── /api/portfolio/*  ──▶ portfolio  (Python/FastAPI) ──▶ Postgres 18 · base erebor_portfolio
-                                           backup (pg_dump diario) ──▶ ./backups
+                                           backup (pg_dump) ──▶ ./backups
 ```
 
 | Servicio    | Qué hace |
@@ -24,7 +27,7 @@ navegador ──▶ gateway (nginx + React)  :8080
 | `auth`      | Usuarios, contraseñas (Argon2) y sesiones. Emite un JWT en una cookie `HttpOnly` + `SameSite=Strict`. Limita los intentos de inicio de sesión. |
 | `portfolio` | Operaciones, motor fiscal (FIFO, regla de 2 meses, IRPF) e informes. Valida el JWT; nunca ve contraseñas. |
 | `db`        | PostgreSQL 18. Cada servicio tiene su propia base de datos y su propio rol. |
-| `backup`    | Copia diaria de ambas bases en `./backups` (se conservan 30 días). |
+| `backup`    | Copia ambas bases en `./backups` cada domingo a las 12:00 y cuando alguien cierra sesión (se conservan 30 días). |
 
 ## Puesta en marcha (en el portátil viejo)
 
@@ -60,7 +63,13 @@ navegador ──▶ gateway (nginx + React)  :8080
 
 ## Copias de seguridad
 
-El servicio `backup` deja cada día un archivo por base de datos en `./backups`. Para restaurar:
+El servicio `backup` deja un archivo por base de datos en `./backups`:
+
+- cada domingo a las 12:00 (mediodía);
+- unos segundos después de que un usuario pulse «Cerrar sesión» (si la sesión caduca sola, no);
+- al arrancar, si no hay ninguna copia desde el último domingo a las 12:00 (por ejemplo, porque el portátil estaba apagado).
+
+Las copias de más de 30 días (`BACKUP_KEEP_DAYS`) se borran, pero solo después de hacer una nueva con éxito. Para restaurar:
 
 ```sh
 docker compose stop auth portfolio
@@ -75,9 +84,9 @@ Copia de vez en cuando la carpeta `backups` fuera del portátil (un USB o la nub
 
 | Operación | Campos |
 |-----------|--------|
-| Compra de acción | Fecha, ticker, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€) |
+| Compra de acción | Fecha, ticker, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
 | Compra de ETF | Lo mismo + ISIN (12 caracteres, con dígito de control) |
-| Venta | Fecha, activo, títulos, precio (USD), cambio USD-EUR, importe bruto (€), importe neto recibido (€) |
+| Venta | Fecha, activo, títulos, precio (USD), cambio USD-EUR, importe bruto (€), importe neto recibido (€), número de orden (opcional) |
 | Dividendo | Fecha, activo, títulos, bruto (€), retención en origen (€), retención en España (€), neto (€) |
 
 Si dejas vacíos el importe de la operación, el total o el neto, EREBOR los calcula (títulos × precio × cambio, sin comisiones,
@@ -85,6 +94,16 @@ bruto − retenciones). Acepta números con coma o punto decimal (`1.234,56` o `
 
 El **cambio USD-EUR** son euros por un dólar (≈ 0,92). Si tu bróker muestra EUR/USD (≈ 1,09), el formulario ofrece invertirlo.
 Para valores que cotizan en euros, usa 1.
+
+### Excel
+
+Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos; vacío sirve de plantilla. Al importar:
+
+- Solo se añaden operaciones: no se cambia ni se borra ninguna. Corregir una fila exportada e importarla crea otra operación.
+- Las que ya están registradas (mismos datos) se saltan. Si les faltaba el número de orden y el Excel lo trae, se completa.
+- Si hay algún error, no se guarda nada; EREBOR indica la hoja, la fila y la columna.
+- El importe, el total, el neto y las retenciones pueden ir vacíos, igual que en los formularios.
+- La hoja Activos (país y convenio) solo se usa para activos que aún no tienes.
 
 ## Cómo calcula la fiscalidad
 

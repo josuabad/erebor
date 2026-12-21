@@ -4,6 +4,7 @@ import { Link, useRouter } from '../lib/router'
 import {
   BrandMark,
   IconDashboard,
+  IconHome,
   IconList,
   IconLogout,
   IconPlus,
@@ -12,7 +13,13 @@ import {
 } from './icons'
 
 const NAV = [
-  { href: '/', label: 'Panel', icon: <IconDashboard />, match: (p: string) => p === '/' || p.startsWith('/activos') },
+  { href: '/', label: 'Inicio', icon: <IconHome />, match: (p: string) => p === '/' },
+  {
+    href: '/cartera',
+    label: 'Cartera',
+    icon: <IconDashboard />,
+    match: (p: string) => p.startsWith('/cartera') || p.startsWith('/activos'),
+  },
   {
     href: '/operaciones',
     label: 'Operaciones',
@@ -35,7 +42,7 @@ function NavLink({ item, pathname }: { item: (typeof NAV)[number]; pathname: str
 
 function Brand() {
   return (
-    <Link href="/" transition="nav-lateral" className="brand" aria-label="EREBOR, ir al panel">
+    <Link href="/" transition="nav-lateral" className="brand" aria-label="EREBOR, ir al inicio">
       <BrandMark className="brand-mark" />
       <span className="brand-name" translate="no">
         EREBOR
@@ -96,6 +103,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="tabbar" aria-label="Navegación principal">
         <NavLink item={NAV[0]!} pathname={pathname} />
         <NavLink item={NAV[1]!} pathname={pathname} />
+        <NavLink item={NAV[2]!} pathname={pathname} />
         <Link
           href="/operaciones/nueva"
           transition="nav-forward"
@@ -105,8 +113,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <IconPlus />
           <span>Nueva</span>
         </Link>
-        <NavLink item={NAV[2]!} pathname={pathname} />
         <NavLink item={NAV[3]!} pathname={pathname} />
+        <NavLink item={NAV[4]!} pathname={pathname} />
       </nav>
     </div>
   )

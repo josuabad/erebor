@@ -4,12 +4,14 @@ import { ToastProvider } from './components/feedback'
 import { Shell } from './components/Shell'
 import { fetcher } from './lib/api'
 import { matchPath, RouterProvider, useRouter } from './lib/router'
-import { DashboardPage } from './pages/DashboardPage'
+import { ExcelPage } from './pages/ExcelPage'
+import { HomePage } from './pages/HomePage'
 import { InstrumentPage } from './pages/InstrumentPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { EditOperationPage, NewOperationChooser, NewOperationPage } from './pages/OperationFormPage'
 import { OperationsPage } from './pages/OperationsPage'
+import { PortfolioPage } from './pages/PortfolioPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TaxPage } from './pages/TaxPage'
 
@@ -18,9 +20,11 @@ function Routes() {
   const { pathname } = useRouter().location
   let m: Record<string, string> | null
 
-  if (pathname === '/') return <DashboardPage key="dashboard" />
+  if (pathname === '/') return <HomePage key="home" />
+  if (pathname === '/cartera') return <PortfolioPage key="portfolio" />
   if ((m = matchPath('/activos/:id', pathname))) return <InstrumentPage key={`a${m.id}`} id={m.id!} />
   if (pathname === '/operaciones') return <OperationsPage key="ops" />
+  if (pathname === '/operaciones/excel') return <ExcelPage key="excel" />
   if (pathname === '/operaciones/nueva') return <NewOperationChooser key="new" />
   if ((m = matchPath('/operaciones/nueva/:variant', pathname)))
     return <NewOperationPage key={`new-${m.variant}`} variant={m.variant!} />

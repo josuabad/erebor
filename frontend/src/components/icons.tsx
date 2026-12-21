@@ -19,6 +19,21 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement>) {
   )
 }
 
+export const IconHome = () => (
+  <Icon>
+    <path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5" />
+  </Icon>
+)
+export const IconDownload = () => (
+  <Icon>
+    <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+  </Icon>
+)
+export const IconSheet = () => (
+  <Icon>
+    <path d="M4 4h16v16H4zM4 9.5h16M4 15h16M10 9.5V20" />
+  </Icon>
+)
 export const IconDashboard = () => (
   <Icon>
     <path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z" />

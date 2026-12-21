@@ -4,15 +4,16 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Query
 from sqlalchemy import select
 
 from ..deps import DB, User
 from ..fiscal.engine import ZERO, dividend_double_taxation, estimate_tax, money, savings_brackets
+from ..fiscal.quarters import quarterly_totals
 from ..fiscal.reference import COUNTRY_NAMES, MODELO_720_THRESHOLD
 from ..ledger import dividend_events, load_ledgers
 from ..models import Buy, Dividend, Instrument, Sell
-from ..schemas import BuyOut, DividendOut, InstrumentOut
+from ..schemas import BuyOut, DividendOut, InstrumentOut, Kind
 from .operations import _instrument, _with_result
 
 router = APIRouter(prefix="/api/portfolio")
@@ -35,12 +36,42 @@ def _inst(inst: Instrument) -> dict:
 
 
 @router.get("/summary")
-def summary(user: User, db: DB) -> dict:
-    instruments = {i.id: i for i in db.scalars(select(Instrument).where(Instrument.user_id == user.id))}
+def summary(
+    user: User,
+    db: DB,
+    kind: Kind | None = None,
+    instrument: list[int] = Query(default=[], max_length=500),
+) -> dict:
+    """Portfolio metrics, optionally only for one kind of asset and/or some instruments.
+
+    Weights are always over the whole portfolio, so they do not change with the filter.
+    """
+    instruments = {
+        i.id: i
+        for i in db.scalars(select(Instrument).where(Instrument.user_id == user.id))
+        if (kind is None or i.kind == kind) and (not instrument or i.id in instrument)
+    }
     ledgers = load_ledgers(db, user.id)
-    dividends = list(db.scalars(select(Dividend).where(Dividend.user_id == user.id)))
+    portfolio_cost = sum((lg.cost_eur for lg in ledgers.values()), ZERO)
+    ledgers = {iid: lg for iid, lg in ledgers.items() if iid in instruments}
+    dividends = [
+        d for d in db.scalars(select(Dividend).where(Dividend.user_id == user.id)) if d.instrument_id in instruments
+    ]
+    fees = ZERO
+    for model, sign in ((Buy, 1), (Sell, -1)):
+        for iid, amount, total in db.execute(
+            select(model.instrument_id, model.amount_eur, model.total_eur).where(model.user_id == user.id)
+        ):
+            if iid in instruments:
+                fees += sign * (total - amount)
     first_buy: dict[int, date] = {}
-    for iid, d in db.execute(select(Buy.instrument_id, Buy.trade_date).where(Buy.user_id == user.id)):
+    buys: list[tuple[date, Decimal]] = []
+    for iid, d, total in db.execute(
+        select(Buy.instrument_id, Buy.trade_date, Buy.total_eur).where(Buy.user_id == user.id)
+    ):
+        if iid not in instruments:
+            continue
+        buys.append((d, total))
         first_buy[iid] = min(d, first_buy.get(iid, d))
 
     year_ago = date.today() - timedelta(days=365)
@@ -75,7 +106,7 @@ def summary(user: User, db: DB) -> dict:
                 "cost_eur": _m(lg.cost_eur),
                 "avg_cost_eur": f"{(lg.cost_eur / lg.shares).quantize(Decimal('0.0001'))}",
                 "avg_price": f"{lg.avg_price.quantize(Decimal('0.0001'))}",
-                "weight": f"{(lg.cost_eur / invested).quantize(Decimal('0.0001')) if invested else 0}",
+                "weight": f"{(lg.cost_eur / portfolio_cost).quantize(Decimal('0.0001')) if portfolio_cost else 0}",
                 "dividends_net_12m": _m(div_12m[iid]),
                 "dividends_net_total": _m(div_total[iid]),
                 "yield_on_cost_12m": f"{(div_12m[iid] / lg.cost_eur).quantize(Decimal('0.0001')) if lg.cost_eur else 0}",
@@ -89,15 +120,26 @@ def summary(user: User, db: DB) -> dict:
     for lg in ledgers.values():
         years |= {s.date.year for s in lg.sales}
 
+    quarters = quarterly_totals(
+        buys,
+        [sale for lg in ledgers.values() for sale in lg.sales],
+        [(d.pay_date, d.net_eur) for d in dividends],
+    )
+
     return {
         "totals": {
             "invested_eur": _m(invested),
+            "weight": f"{(invested / portfolio_cost).quantize(Decimal('0.0001')) if portfolio_cost else 0}",
+            "fees_eur": _m(fees),
             "positions": len(positions),
             "instruments": len(instruments),
             "dividends_net_total": _m(sum((d.net_eur for d in dividends), ZERO)),
             "dividends_gross_total": _m(sum((d.gross_eur for d in dividends), ZERO)),
             "dividends_net_12m": _m(sum(div_12m.values(), ZERO)),
             "realized_total": _m(sum(realized_by_year.values(), ZERO)),
+            # Real gains, not the computable ones: see fiscal/quarters.py.
+            "earned_total": _m(sum((q.earned_eur for q in quarters), ZERO)),
+            "sales_gain_total": _m(sum((q.sales_gain_eur for q in quarters), ZERO)),
         },
         "invested_by_kind": {k: _m(v) for k, v in by_kind.items()},
         "positions": positions,
@@ -105,6 +147,17 @@ def summary(user: User, db: DB) -> dict:
             {"month": month, **{k: _m(v) for k, v in values.items()}} for month, values in sorted(by_month.items())
         ],
         "realized_by_year": [{"year": y, "computable_eur": _m(v)} for y, v in sorted(realized_by_year.items())],
+        "quarters": [
+            {
+                "year": q.year,
+                "quarter": q.quarter,
+                "invested_eur": _m(q.invested_eur),
+                "sales_gain_eur": _m(q.sales_gain_eur),
+                "dividends_net_eur": _m(q.dividends_net_eur),
+                "earned_eur": _m(q.earned_eur),
+            }
+            for q in quarters
+        ],
         "years": sorted(years, reverse=True),
     }
 
