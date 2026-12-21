@@ -30,13 +30,18 @@ class Column:
     type: ColumnType = "text"
     width: int = 14
     required: bool = False
+    aliases: tuple[str, ...] = ()  # other headers accepted when reading
 
 
+# The aliases are the headers of brokers' statements.
+_TICKER = Column("ticker", "Ticker", width=12, required=True, aliases=("Ticker symbol", "Ticket symbol"))
+_NAME = Column("name", "Nombre", width=32, aliases=("Valor",))
 _TRADE = (
     Column("order_number", "Nº de orden", width=20),
     Column("shares", "Títulos", "quantity", required=True),
-    Column("price", "Precio (USD)", "quantity", required=True),
-    Column("fx_rate", "Cambio USD-EUR", "quantity", 16, required=True),
+    Column("price", "Precio (acciones en USD, ETFs en €)", "quantity", 34, required=True),
+    # Required for stocks only: checked on import, where the kind is known.
+    Column("fx_rate", "Cambio USD-EUR", "quantity", 16),
 )
 _NOTES = Column("notes", "Notas", width=36)
 
@@ -46,12 +51,13 @@ SHEETS: dict[str, tuple[str, tuple[Column, ...]]] = {
         (
             Column("trade_date", "Fecha", "date", required=True),
             Column("kind", "Tipo", width=10, required=True),
-            Column("ticker", "Ticker", width=12, required=True),
+            _TICKER,
             Column("isin", "ISIN", width=16),
-            Column("name", "Nombre", width=32),
+            _NAME,
+            Column("market", "Mercado", width=20),
             *_TRADE,
-            Column("amount_eur", "Importe (€)", "money"),
-            Column("total_eur", "Total con comisiones (€)", "money", 24),
+            Column("amount_eur", "Importe (€)", "money", aliases=("Importe operación",)),
+            Column("total_eur", "Total con comisiones (€)", "money", 24, aliases=("Importe total",)),
             _NOTES,
         ),
     ),
@@ -59,7 +65,7 @@ SHEETS: dict[str, tuple[str, tuple[Column, ...]]] = {
         "Ventas",
         (
             Column("trade_date", "Fecha", "date", required=True),
-            Column("ticker", "Ticker", width=12, required=True),
+            _TICKER,
             *_TRADE,
             Column("amount_eur", "Importe bruto (€)", "money", 18),
             Column("total_eur", "Neto recibido (€)", "money", 18),
@@ -70,7 +76,7 @@ SHEETS: dict[str, tuple[str, tuple[Column, ...]]] = {
         "Dividendos",
         (
             Column("pay_date", "Fecha", "date", required=True),
-            Column("ticker", "Ticker", width=12, required=True),
+            _TICKER,
             Column("shares", "Títulos", "quantity", required=True),
             Column("gross_eur", "Bruto (€)", "money", required=True),
             Column("withholding_origin_eur", "Retención en origen (€)", "money", 23),
@@ -83,10 +89,10 @@ SHEETS: dict[str, tuple[str, tuple[Column, ...]]] = {
     "instruments": (
         "Activos",
         (
-            Column("ticker", "Ticker", width=12, required=True),
+            _TICKER,
             Column("kind", "Tipo", width=10, required=True),
             Column("isin", "ISIN", width=16),
-            Column("name", "Nombre", width=32),
+            _NAME,
             Column("country", "País", width=8),
             Column("treaty_pct", "Límite del convenio (%)", "quantity", 23),
         ),
@@ -237,7 +243,11 @@ def parse_workbook(content: bytes) -> ParsedWorkbook:
                 continue
             if positions is None:
                 headers = [_slug(c) for c in cells]
-                positions = {c.field: headers.index(_slug(c.header)) for c in columns if _slug(c.header) in headers}
+                positions = {}
+                for c in columns:
+                    found = next((s for s in map(_slug, (c.header, *c.aliases)) if s in headers), None)
+                    if found is not None:
+                        positions[c.field] = headers.index(found)
                 missing = [c.header for c in columns if c.required and c.field not in positions]
                 if missing:
                     parsed.errors.append(f"{title}: faltan las columnas {', '.join(missing)}.")

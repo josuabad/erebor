@@ -50,7 +50,7 @@ class BuyEvent:
     date: date
     shares: Decimal
     total_eur: Decimal  # acquisition value, commissions included
-    price: Decimal = ZERO  # unit price in the trading currency (USD)
+    price: Decimal = ZERO  # unit price, only averaged: USD for stocks, EUR for ETFs
 
 
 @dataclass(frozen=True)

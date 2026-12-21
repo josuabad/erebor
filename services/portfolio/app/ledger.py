@@ -39,7 +39,9 @@ def load_ledgers(
     buys: dict[int, list[BuyEvent]] = defaultdict(list)
     sells: dict[int, list[SellEvent]] = defaultdict(list)
     for b in db.scalars(buys_q):
-        buys[b.instrument_id].append(BuyEvent(b.id, b.instrument_id, b.trade_date, b.shares, b.total_eur, b.price))
+        # ETF prices are in euros. The rate is 1, except in purchases registered when ETFs were in USD.
+        price = b.price * b.fx_rate if b.instrument.kind == "ETF" else b.price
+        buys[b.instrument_id].append(BuyEvent(b.id, b.instrument_id, b.trade_date, b.shares, b.total_eur, price))
     for s in db.scalars(sells_q):
         sells[s.instrument_id].append(SellEvent(s.id, s.instrument_id, s.trade_date, s.shares, s.total_eur))
 

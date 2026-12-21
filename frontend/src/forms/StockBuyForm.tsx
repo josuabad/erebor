@@ -2,18 +2,16 @@ import { useState } from 'react'
 import { Field } from '../components/Field'
 import { keys, useOptionalData } from '../lib/data'
 import { eur, round2, toInput, todayIso } from '../lib/format'
-import { isValidIsin } from '../lib/isin'
-import type { Buy, Instrument, Kind } from '../lib/types'
-import { FormShell, n, tradeAmount, useBackTo, useOperationForm } from './kit'
+import type { Buy, Instrument } from '../lib/types'
+import { FormShell, n, OrderNumberField, tradeAmount, useBackTo, useOperationForm } from './kit'
 
-/** Stock and ETF purchases share every field; ETFs add the ISIN. */
-export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
+/** Stock purchases, priced in dollars. ETFs have their own form (EtfBuyForm). */
+export function StockBuyForm({ initial }: { initial?: Buy }) {
   const backTo = useBackTo('compras')
   const instruments = useOptionalData<Instrument[]>(keys.instruments) ?? []
-  const sameKind = instruments.filter((i) => i.kind === kind)
+  const stocks = instruments.filter((i) => i.kind === 'STOCK')
 
   const [ticker, setTicker] = useState(initial?.instrument.ticker ?? '')
-  const [isin, setIsin] = useState(initial?.instrument.isin ?? '')
   const [shares, setShares] = useState(toInput(initial?.shares))
   const [price, setPrice] = useState(toInput(initial?.price))
   const [fx, setFx] = useState(toInput(initial?.fx_rate))
@@ -29,7 +27,6 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
   const amountN = n(amount) ?? computedAmount
   const totalN = n(total) ?? amountN
   const fees = amountN !== null && totalN !== null ? round2(totalN - amountN) : null
-  const isinOk = isin.trim() === '' || isValidIsin(isin)
 
   const { formRef, state, action, pending } = useOperationForm({
     method: initial ? 'PUT' : 'POST',
@@ -37,9 +34,6 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
     success: initial ? 'Compra actualizada' : 'Compra registrada',
     backTo,
     build: (r) => {
-      const isinValue = r.text('isin').toUpperCase().replace(/\s/g, '')
-      if (kind === 'ETF' && !isinValue) r.fail('isin', 'Los ETFs necesitan el ISIN.')
-      else if (isinValue && !isValidIsin(isinValue)) r.fail('isin', 'El ISIN no es válido: revisa los 12 caracteres.')
       // Read from the submitted form, not from render state, so the fallback is always current.
       const amountValue = r.decimal('amount_eur', {
         fallback: tradeAmount(n(r.text('shares')), n(r.text('price')), n(r.text('fx_rate'))),
@@ -49,9 +43,8 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
         r.fail('total_eur', 'El total con comisiones no puede ser menor que el importe de la operación.')
       }
       return {
-        kind,
+        kind: 'STOCK',
         ticker: r.required('ticker').toUpperCase(),
-        isin: isinValue || null,
         name: r.text('name') || null,
         trade_date: r.required('trade_date'),
         shares: r.decimal('shares', { positive: true }),
@@ -76,7 +69,7 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
       backTo={backTo}
     >
       <fieldset className="fieldset">
-        <legend>{kind === 'ETF' ? 'ETF' : 'Acción'}</legend>
+        <legend>Acción</legend>
         <div className="form-grid">
           <Field.Root error={e.ticker}>
             <Field.Label>Ticker</Field.Label>
@@ -85,14 +78,14 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
               value={ticker}
               onChange={(ev) => setTicker(ev.target.value.toUpperCase())}
               list="tickers"
-              placeholder={kind === 'ETF' ? 'IWDA…' : 'MSFT…'}
+              placeholder="MSFT…"
               autoCapitalize="characters"
               spellCheck={false}
               maxLength={16}
               translate="no"
             />
             <datalist id="tickers">
-              {sameKind.map((i) => (
+              {stocks.map((i) => (
                 <option key={i.id} value={i.ticker}>
                   {i.name ?? ''}
                 </option>
@@ -104,31 +97,12 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
             <Field.Error />
           </Field.Root>
 
-          {kind === 'ETF' ? (
-            <Field.Root error={e.isin ?? (!isinOk ? 'El ISIN no es válido: revisa los 12 caracteres.' : null)}>
-              <Field.Label>ISIN</Field.Label>
-              <Field.Input
-                name="isin"
-                value={isin}
-                onChange={(ev) => setIsin(ev.target.value.toUpperCase())}
-                placeholder="IE00B4L5Y983…"
-                maxLength={12}
-                spellCheck={false}
-                autoCapitalize="characters"
-                className="input mono"
-                translate="no"
-              />
-              <Field.Hint>12 caracteres. Las dos primeras letras indican el país del fondo.</Field.Hint>
-              <Field.Error />
-            </Field.Root>
-          ) : null}
-
           <Field.Root>
             <Field.Label optional="opcional">Nombre</Field.Label>
             <Field.Input
               name="name"
               defaultValue={initial?.instrument.name ?? ''}
-              placeholder={kind === 'ETF' ? 'iShares Core MSCI World…' : 'Microsoft…'}
+              placeholder="Microsoft…"
               maxLength={120}
             />
             <Field.Hint>Solo para reconocerlo mejor en las listas.</Field.Hint>
@@ -225,19 +199,7 @@ export function BuyForm({ kind, initial }: { kind: Kind; initial?: Buy }) {
         </div>
       </dl>
 
-      <Field.Root>
-        <Field.Label optional="opcional">Número de orden</Field.Label>
-        <Field.Input
-          name="order_number"
-          defaultValue={initial?.order_number ?? ''}
-          maxLength={64}
-          spellCheck={false}
-          className="input mono"
-          placeholder="0123456789…"
-          translate="no"
-        />
-        <Field.Hint>El que da tu bróker, para localizar la operación en su extracto.</Field.Hint>
-      </Field.Root>
+      <OrderNumberField initial={initial?.order_number} />
 
       <Field.Root>
         <Field.Label optional="opcional">Notas</Field.Label>

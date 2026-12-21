@@ -72,6 +72,7 @@ class BuyIn(BaseModel):
     ticker: str
     isin: str | None = None
     name: str | None = Field(default=None, max_length=120)
+    market: str | None = Field(default=None, max_length=60)
     trade_date: date
     shares: PositiveShares
     price: Price
@@ -99,6 +100,7 @@ class BuyOut(BaseModel):
 
     id: int
     instrument: InstrumentOut
+    market: str | None
     trade_date: date
     shares: Decimal
     price: Decimal

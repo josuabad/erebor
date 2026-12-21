@@ -4,7 +4,7 @@ import { IconBuy, IconCoins, IconEdit, IconPlus, IconSell, IconSheet, IconTrash 
 import { Empty, KindBadge, Page, PageHeader, PageSkeleton, Reveal, Ticker } from '../components/ui'
 import { api } from '../lib/api'
 import { keys, prefetch, refreshPortfolio, useData } from '../lib/data'
-import { date, eur, num, rate, signed, usd } from '../lib/format'
+import { date, eur, num, rate, signed, tradePrice } from '../lib/format'
 import { Link, useRouter, withQuery } from '../lib/router'
 import type { Buy, Dividend, Sell } from '../lib/types'
 
@@ -217,10 +217,11 @@ function BuyRow({ buy }: { buy: Buy }) {
           <KindBadge kind={buy.instrument.kind} />
         </div>
         {buy.instrument.isin ? <span className="cell-sub mono">{buy.instrument.isin}</span> : null}
+        {buy.market ? <span className="cell-sub">{buy.market}</span> : null}
       </td>
       <td className="r num">{num(buy.shares)}</td>
-      <td className="r num">{usd(buy.price)}</td>
-      <td className="r num">{rate(buy.fx_rate)}</td>
+      <td className="r num">{tradePrice(buy)}</td>
+      <td className="r num">{buy.instrument.kind === 'ETF' ? '—' : rate(buy.fx_rate)}</td>
       <td className="r num">{eur(buy.amount_eur)}</td>
       <td className="r num muted">{eur(buy.fees_eur)}</td>
       <td className="r num">
@@ -295,7 +296,7 @@ function SellRow({ sell }: { sell: Sell }) {
         <Ticker instrument={sell.instrument} href={`/activos/${sell.instrument.id}`} showName={false} />
       </td>
       <td className="r num">{num(sell.shares)}</td>
-      <td className="r num">{usd(sell.price)}</td>
+      <td className="r num">{tradePrice(sell)}</td>
       <td className="r num">{eur(sell.total_eur)}</td>
       <td className="r num">{eur(sell.cost_eur)}</td>
       <td className={`r num ${gain < 0 ? 'neg' : 'pos'}`}>

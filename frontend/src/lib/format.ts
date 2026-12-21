@@ -1,3 +1,5 @@
+import type { Kind, Trade } from './types'
+
 // Spanish formatting everywhere. Formatters are created once (js-cache-function-results).
 const LOCALE = 'es-ES'
 
@@ -10,6 +12,7 @@ const eurCompactFmt = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 1,
 })
 const usdFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD', maximumFractionDigits: 4, useGrouping: 'always' })
+const eurPriceFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 4, useGrouping: 'always' })
 const numFmt = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 8, useGrouping: 'always' })
 const rateFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 4, maximumFractionDigits: 6 })
 const pctFmt = new Intl.NumberFormat(LOCALE, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 })
@@ -21,7 +24,14 @@ const n = (v: string | number | null | undefined) => (v === null || v === undefi
 
 export const eur = (v: string | number | null | undefined) => eurFmt.format(n(v))
 export const eurCompact = (v: string | number) => eurCompactFmt.format(n(v))
-export const usd = (v: string | number) => usdFmt.format(n(v))
+/** Price per share: stocks are registered in dollars and ETFs in euros. */
+export const unitPrice = (kind: Kind, v: string | number) => (kind === 'ETF' ? eurPriceFmt : usdFmt).format(n(v))
+/** An ETF's price in euros. The rate is 1, except in operations registered when ETFs were in dollars. */
+export const priceInEur = (op: { price: string; fx_rate: string }) =>
+  Number(op.fx_rate) === 1 ? op.price : (Number(op.price) * Number(op.fx_rate)).toFixed(6)
+/** Price of a buy or sell, in its currency. */
+export const tradePrice = (op: Trade) =>
+  unitPrice(op.instrument.kind, op.instrument.kind === 'ETF' ? priceInEur(op) : op.price)
 export const num = (v: string | number) => numFmt.format(n(v))
 export const rate = (v: string | number) => rateFmt.format(n(v))
 export const pct = (v: string | number) => pctFmt.format(n(v))

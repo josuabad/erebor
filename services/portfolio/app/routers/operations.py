@@ -42,7 +42,7 @@ def _instrument(db: Session, instrument_id: int, user: User) -> Instrument:
     return inst
 
 
-def _upsert_instrument(db: Session, user: User, body: BuyIn) -> Instrument:
+def _upsert_instrument(db: Session, user: User, body: BuyIn, rename: bool = True) -> Instrument:
     inst = db.scalar(select(Instrument).where(Instrument.user_id == user.id, Instrument.ticker == body.ticker))
     if inst is None:
         country = body.isin[:2] if body.isin else "US"
@@ -70,7 +70,7 @@ def _upsert_instrument(db: Session, user: User, body: BuyIn) -> Instrument:
         )
     if body.isin and not inst.isin:
         inst.isin = body.isin
-    if body.name and not inst.name:
+    if body.name and (rename or not inst.name):
         inst.name = body.name
     return inst
 
@@ -136,6 +136,7 @@ def get_buy(buy_id: int, user: User, db: DB) -> Buy:
 
 def _apply_buy(buy: Buy, body: BuyIn, inst: Instrument) -> None:
     buy.instrument = inst
+    buy.market = (body.market or "").strip() or None
     buy.trade_date = body.trade_date
     buy.shares = body.shares
     buy.price = body.price

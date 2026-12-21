@@ -81,10 +81,11 @@ def main() -> None:
         print("  ok  ETF without ISIN is rejected")
         etf = user.call(
             "POST", "/api/portfolio/buys",
-            {**buy, "kind": "ETF", "ticker": "IWDA", "isin": "IE00B4L5Y983", "price": "80", "total_eur": "925.00"},
+            {**buy, "kind": "ETF", "ticker": "IWDA", "isin": "IE00B4L5Y983", "market": "Xetra", "price": "92", "fx_rate": "1", "total_eur": "925.00"},
             expect=201,
         )
         check(etf["instrument"]["country"] == "IE", "ETF country taken from ISIN")
+        check(etf["market"] == "Xetra", "ETF market saved")
 
         iid = b1["instrument"]["id"]
         user.call(

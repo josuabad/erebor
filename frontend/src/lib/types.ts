@@ -23,7 +23,8 @@ export interface Instrument {
   treaty_rate: Decimal
 }
 
-export interface Buy {
+/** Fields shared by buys and sells. Prices: USD for stocks, EUR for ETFs (see `unitPrice`). */
+export interface Trade {
   id: number
   instrument: Instrument
   trade_date: string
@@ -37,7 +38,12 @@ export interface Buy {
   notes: string | null
 }
 
-export interface Sell extends Buy {
+export interface Buy extends Trade {
+  /** ETFs only. */
+  market: string | null
+}
+
+export interface Sell extends Trade {
   cost_eur: Decimal | null
   gain_eur: Decimal | null
   computable_eur: Decimal | null

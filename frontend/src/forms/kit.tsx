@@ -1,5 +1,6 @@
-import { useActionState, useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { startTransition, useActionState, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useToast } from '../components/feedback'
+import { Field } from '../components/Field'
 import { Alert, Spinner } from '../components/ui'
 import { api } from '../lib/api'
 import { refreshPortfolio } from '../lib/data'
@@ -144,9 +145,13 @@ export function FormShell({
   return (
     <form
       ref={formRef}
-      action={(form) => {
+      // Not `action={…}`: React would reset the form afterwards, so a rejected submit would lose
+      // what was typed and silently put the date back to today.
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
         dirty.current = false
-        action(form)
+        startTransition(() => action(form))
       }}
       onInput={() => {
         dirty.current = true
@@ -167,6 +172,24 @@ export function FormShell({
         </button>
       </div>
     </form>
+  )
+}
+
+export function OrderNumberField({ initial }: { initial?: string | null }) {
+  return (
+    <Field.Root>
+      <Field.Label optional="opcional">Número de orden</Field.Label>
+      <Field.Input
+        name="order_number"
+        defaultValue={initial ?? ''}
+        maxLength={64}
+        spellCheck={false}
+        className="input mono"
+        placeholder="0123456789…"
+        translate="no"
+      />
+      <Field.Hint>El que da tu bróker, para localizar la operación en su extracto.</Field.Hint>
+    </Field.Root>
   )
 }
 

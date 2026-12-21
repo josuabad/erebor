@@ -188,7 +188,7 @@ def instrument_detail(instrument_id: int, user: User, db: DB) -> dict:
                     "shares": _s(lot.shares),
                     "cost_eur": _m(lot.cost_eur),
                     "unit_cost_eur": f"{(lot.cost_eur / lot.shares).quantize(Decimal('0.0001'))}",
-                    "price": f"{lot.price:f}",
+                    "price": _s(lot.price),
                     "deferred_loss_eur": _m(lot.deferred_eur),
                 }
             )

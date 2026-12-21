@@ -43,8 +43,9 @@ class Buy(_Operation, Base):
     trade_date: Mapped[date] = mapped_column(Date)
     order_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     shares: Mapped[Decimal] = mapped_column(Shares)
-    price: Mapped[Decimal] = mapped_column(Rate)  # USD per share
-    fx_rate: Mapped[Decimal] = mapped_column(Rate)  # EUR per 1 USD
+    market: Mapped[str | None] = mapped_column(String(60), nullable=True)  # ETFs only
+    price: Mapped[Decimal] = mapped_column(Rate)  # per share: USD for stocks, EUR for ETFs
+    fx_rate: Mapped[Decimal] = mapped_column(Rate)  # EUR per 1 USD; 1 for ETFs
     amount_eur: Mapped[Decimal] = mapped_column(Money)  # before commissions
     total_eur: Mapped[Decimal] = mapped_column(Money)  # commissions included
 

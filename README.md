@@ -1,35 +1,49 @@
-# EREBOR
+<p align="center">
+  <img src="docs/banner.svg" alt="EREBOR: el registro de tu tesoro" width="100%">
+</p>
 
-Registro de compras, ventas y dividendos de **acciones y ETFs**, pensado para la declaración de la renta en España (IRPF).
-Cada miembro de la familia tiene su propia cuenta y su propia cartera.
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-c99a3b?style=flat-square&labelColor=1c1a16" alt="React 19">
+  <img src="https://img.shields.io/badge/FastAPI-Python%203.14-c99a3b?style=flat-square&labelColor=1c1a16" alt="FastAPI con Python 3.14">
+  <img src="https://img.shields.io/badge/PostgreSQL-18-c99a3b?style=flat-square&labelColor=1c1a16" alt="PostgreSQL 18">
+  <img src="https://img.shields.io/badge/Docker-Compose-c99a3b?style=flat-square&labelColor=1c1a16" alt="Docker Compose">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-c99a3b?style=flat-square&labelColor=1c1a16" alt="Licencia MIT"></a>
+</p>
 
-- **Inicio** con lo invertido y lo ganado (en total y por trimestre) y el reparto de la cartera.
-- Compras de acciones y de ETFs (con ISIN validado), ventas y dividendos, con el número de orden del bróker.
-- **Cartera** con filtros por tipo y por activo: todas las métricas se recalculan para lo que elijas.
-- Exportación e importación en **Excel** (Operaciones → Exportar o Importar).
-- Posiciones a coste **FIFO**, lotes vivos e historial por activo.
-- Informe fiscal por ejercicio: dividendos (bruto, retenciones, deducción por doble imposición), ganancias y pérdidas
-  patrimoniales con la **regla de los dos meses**, estimación de la base del ahorro y aviso del Modelo 720.
-- Funciona sin conexión a internet: no consulta cotizaciones.
+<p align="center">
+  <a href="#puesta-en-marcha">Puesta en marcha</a> ·
+  <a href="#qué-se-registra">Qué se registra</a> ·
+  <a href="#cómo-calcula-la-fiscalidad">Fiscalidad</a> ·
+  <a href="#copias-de-seguridad">Copias de seguridad</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
+  <a href="#desarrollo">Desarrollo</a>
+</p>
 
-## Arquitectura
+EREBOR registra compras, ventas y dividendos de **acciones y ETFs** y prepara los datos para la declaración de la renta en
+España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia entra con su cuenta y ve solo su cartera.
 
-```
-navegador ──▶ gateway (nginx + React)  :8080
-                 ├── /api/auth/*       ──▶ auth       (Python/FastAPI) ──▶ Postgres 18 · base erebor_auth
-                 └── /api/portfolio/*  ──▶ portfolio  (Python/FastAPI) ──▶ Postgres 18 · base erebor_portfolio
-                                           backup (pg_dump) ──▶ ./backups
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/inicio-dark.png">
+  <img src="docs/inicio-light.png" alt="Página de Inicio: dinero invertido y ganado, reparto de la cartera y gráficos por trimestre">
+</picture>
 
-| Servicio    | Qué hace |
-|-------------|----------|
-| `gateway`   | Sirve la web (React + TypeScript, compilada con Vite) y enruta la API. Es lo único expuesto a la red. |
-| `auth`      | Usuarios, contraseñas (Argon2) y sesiones. Emite un JWT en una cookie `HttpOnly` + `SameSite=Strict`. Limita los intentos de inicio de sesión. |
-| `portfolio` | Operaciones, motor fiscal (FIFO, regla de 2 meses, IRPF) e informes. Valida el JWT; nunca ve contraseñas. |
-| `db`        | PostgreSQL 18. Cada servicio tiene su propia base de datos y su propio rol. |
-| `backup`    | Copia ambas bases en `./backups` cada domingo a las 12:00 y cuando alguien cierra sesión (se conservan 30 días). |
+## Qué hace
 
-## Puesta en marcha (en el portátil viejo)
+- **Inicio:** lo invertido y lo ganado, en total y por trimestre, y el reparto de la cartera.
+- **Cartera:** filtros por tipo y por activo; todas las métricas se recalculan para lo que elijas.
+- **Fiscalidad:** informe por ejercicio con dividendos, retenciones, deducción por doble imposición, ganancias y pérdidas por
+  **FIFO** con la **regla de los dos meses**, estimación de la base del ahorro y aviso del Modelo 720.
+- **Operaciones:** compras, ventas y dividendos, con ISIN validado y el número de orden del bróker.
+- **Excel:** exporta todo o importa muchas operaciones de una vez.
+- **Privado:** tus datos no salen de tu casa. No se conecta a internet ni consulta cotizaciones.
+
+| Cartera, filtrada por un activo | Fiscalidad |
+|:---:|:---:|
+| <img src="docs/cartera.png" alt="Cartera filtrada por GOOGL"> | <img src="docs/fiscalidad.png" alt="Informe fiscal de un ejercicio"> |
+
+<sub>Las capturas usan datos inventados.</sub>
+
+## Puesta en marcha
 
 1. Instala Docker (Docker Desktop en Windows/macOS, Docker Engine en Linux) y copia o clona esta carpeta.
 2. Genera el archivo `.env` con secretos aleatorios:
@@ -50,6 +64,17 @@ navegador ──▶ gateway (nginx + React)  :8080
 4. Abre `http://localhost:8080`, entra como `admin` y cambia la contraseña en **Ajustes**.
    Desde ahí crea una cuenta para cada miembro de la familia.
 
+### Uso diario
+
+| Para | Ejecuta |
+|------|---------|
+| Arrancar | `docker compose up -d` |
+| Parar | `docker compose stop` |
+| Actualizar tras cambiar el código | `docker compose up -d --build` |
+
+> [!WARNING]
+> No uses `docker compose down -v`: la opción `-v` borra la base de datos.
+
 ### Acceso desde otros dispositivos de casa
 
 - Averigua la IP local del portátil (`ip addr` en Linux, `ipconfig` en Windows), por ejemplo `192.168.1.40`.
@@ -58,42 +83,24 @@ navegador ──▶ gateway (nginx + React)  :8080
 - Conviene reservar esa IP para el portátil en el router (DHCP estático) para que no cambie.
 - Los contenedores tienen `restart: unless-stopped`: vuelven solos tras reiniciar el portátil si Docker arranca con el sistema.
 
+> [!IMPORTANT]
 > EREBOR está pensado para la red de casa, por HTTP. No lo expongas a internet sin ponerlo detrás de HTTPS
 > (y entonces pon `COOKIE_SECURE=true` en `.env`).
-
-## Copias de seguridad
-
-El servicio `backup` deja un archivo por base de datos en `./backups`:
-
-- cada domingo a las 12:00 (mediodía);
-- unos segundos después de que un usuario pulse «Cerrar sesión» (si la sesión caduca sola, no);
-- al arrancar, si no hay ninguna copia desde el último domingo a las 12:00 (por ejemplo, porque el portátil estaba apagado).
-
-Las copias de más de 30 días (`BACKUP_KEEP_DAYS`) se borran, pero solo después de hacer una nueva con éxito. Para restaurar:
-
-```sh
-docker compose stop auth portfolio
-docker compose exec -T db pg_restore -U erebor_admin -d erebor_portfolio --clean --if-exists < backups/erebor_portfolio-AAAAMMDD-HHMMSS.dump
-docker compose exec -T db pg_restore -U erebor_admin -d erebor_auth --clean --if-exists < backups/erebor_auth-AAAAMMDD-HHMMSS.dump
-docker compose start auth portfolio
-```
-
-Copia de vez en cuando la carpeta `backups` fuera del portátil (un USB o la nube).
 
 ## Qué se registra
 
 | Operación | Campos |
 |-----------|--------|
 | Compra de acción | Fecha, ticker, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
-| Compra de ETF | Lo mismo + ISIN (12 caracteres, con dígito de control) |
-| Venta | Fecha, activo, títulos, precio (USD), cambio USD-EUR, importe bruto (€), importe neto recibido (€), número de orden (opcional) |
+| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker, mercado, precio (€), importe de la operación (€), importe total (€), número de orden (opcional). La comisión se calcula: total − operación |
+| Venta | Fecha, activo, títulos, precio (USD; € si es un ETF), cambio USD-EUR (solo acciones), importe bruto (€), importe neto recibido (€), número de orden (opcional) |
 | Dividendo | Fecha, activo, títulos, bruto (€), retención en origen (€), retención en España (€), neto (€) |
 
 Si dejas vacíos el importe de la operación, el total o el neto, EREBOR los calcula (títulos × precio × cambio, sin comisiones,
 bruto − retenciones). Acepta números con coma o punto decimal (`1.234,56` o `1234.56`).
 
 El **cambio USD-EUR** son euros por un dólar (≈ 0,92). Si tu bróker muestra EUR/USD (≈ 1,09), el formulario ofrece invertirlo.
-Para valores que cotizan en euros, usa 1.
+Para acciones que cotizan en euros, usa 1. Los ETFs se registran siempre en euros, sin cambio.
 
 ### Excel
 
@@ -103,6 +110,8 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 - Las que ya están registradas (mismos datos) se saltan. Si les faltaba el número de orden y el Excel lo trae, se completa.
 - Si hay algún error, no se guarda nada; EREBOR indica la hoja, la fila y la columna.
 - El importe, el total, el neto y las retenciones pueden ir vacíos, igual que en los formularios.
+- El cambio USD-EUR se deja vacío en los ETFs, cuyo precio va en euros. También se reconocen los títulos de columna Valor, Ticket symbol,
+  Importe operación e Importe total.
 - La hoja Activos (país y convenio) solo se usa para activos que aún no tienes.
 
 ## Cómo calcula la fiscalidad
@@ -116,8 +125,50 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 - **Doble imposición internacional** (art. 80): lo retenido en origen hasta el límite del convenio de cada país (configurable por
   activo; 15 % para EE. UU.) y nunca más que la cuota española por esas rentas.
 
-Es una **estimación orientativa** con los datos de EREBOR: no incluye otros rendimientos ni pérdidas de años anteriores.
-Contrasta siempre con los datos fiscales de la Agencia Tributaria. Los números de casilla son orientativos.
+> [!NOTE]
+> Es una **estimación orientativa** con los datos de EREBOR: no incluye otros rendimientos ni pérdidas de años anteriores.
+> Contrasta siempre con los datos fiscales de la Agencia Tributaria. Los números de casilla son orientativos.
+
+## Copias de seguridad
+
+El servicio `backup` deja un archivo por base de datos en `./backups`:
+
+- cada domingo a las 12:00 (mediodía);
+- unos segundos después de que un usuario pulse «Cerrar sesión» (si la sesión caduca sola, no);
+- al arrancar, si no hay ninguna copia desde el último domingo a las 12:00 (por ejemplo, porque el portátil estaba apagado).
+
+Las copias de más de 30 días (`BACKUP_KEEP_DAYS`) se borran, pero solo después de hacer una nueva con éxito. Para restaurar:
+
+```sh
+docker compose stop auth portfolio
+docker compose exec -e COPIA=AAAAMMDD-HHMMSS backup sh -c 'for db in auth portfolio; do PGPASSWORD=$POSTGRES_PASSWORD pg_restore -h db -U $POSTGRES_USER -d erebor_$db --clean --if-exists /backups/erebor_$db-$COPIA.dump; done'
+docker compose start auth portfolio
+```
+
+Cambia `AAAAMMDD-HHMMSS` por la fecha y hora que aparecen en el nombre de los archivos. Funciona igual en PowerShell, Linux y macOS.
+Restaurar sustituye todo lo que haya en ese momento.
+
+Copia de vez en cuando la carpeta `backups` fuera del portátil (un USB o la nube).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  nav([Navegador]) -->|":8080"| gw["gateway<br/>nginx + React"]
+  gw -->|"/api/auth"| auth["auth<br/>FastAPI"]
+  gw -->|"/api/portfolio"| pf["portfolio<br/>FastAPI"]
+  auth --> db[(PostgreSQL 18)]
+  pf --> db
+  db --> bk["backup<br/>pg_dump"] --> dir[("./backups")]
+```
+
+| Servicio    | Qué hace |
+|-------------|----------|
+| `gateway`   | Sirve la web (React + TypeScript, compilada con Vite) y enruta la API. Es lo único expuesto a la red. |
+| `auth`      | Usuarios, contraseñas (Argon2) y sesiones. Emite un JWT en una cookie `HttpOnly` + `SameSite=Strict`. Limita los intentos de inicio de sesión. |
+| `portfolio` | Operaciones, motor fiscal (FIFO, regla de 2 meses, IRPF) e informes. Valida el JWT; nunca ve contraseñas. |
+| `db`        | PostgreSQL 18. Cada servicio tiene su propia base de datos y su propio rol. |
+| `backup`    | Copia ambas bases en `./backups` cada domingo a las 12:00 y cuando alguien cierra sesión (se conservan 30 días). |
 
 ## Desarrollo
 
@@ -133,3 +184,7 @@ cd frontend && npm install && npm run dev
 ```
 
 Las migraciones de base de datos (Alembic) se aplican solas al arrancar cada servicio.
+
+## Licencia
+
+[MIT](LICENSE)

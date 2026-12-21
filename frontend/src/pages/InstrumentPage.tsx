@@ -5,9 +5,9 @@ import { IconCoins, IconSell } from '../components/icons'
 import { Alert, BackLink, KindBadge, PageSkeleton, Page, Reveal, Spinner } from '../components/ui'
 import { api } from '../lib/api'
 import { keys, refreshPortfolio, useData } from '../lib/data'
-import { date, eur, num, parseDecimal, pct, signed, toInput, usd } from '../lib/format'
+import { date, eur, num, parseDecimal, pct, signed, toInput, tradePrice, unitPrice } from '../lib/format'
 import { Link } from '../lib/router'
-import type { Buy, Instrument, InstrumentDetail } from '../lib/types'
+import type { Instrument, InstrumentDetail, Trade } from '../lib/types'
 
 export function InstrumentPage({ id }: { id: string }) {
   return (
@@ -24,7 +24,7 @@ export function InstrumentPage({ id }: { id: string }) {
 
 type HistoryRow = { key: string; date: string; label: string; shares: string; amount: string; extra: string; href: string }
 
-const orderText = (op: Buy) => (op.order_number ? ` · orden ${op.order_number}` : '')
+const orderText = (op: Trade) => (op.order_number ? ` · orden ${op.order_number}` : '')
 
 function InstrumentContent({ id }: { id: string }) {
   const d = useData<InstrumentDetail>(keys.detail(id))
@@ -39,7 +39,10 @@ function InstrumentContent({ id }: { id: string }) {
       label: 'Compra',
       shares: `+${num(b.shares)}`,
       amount: eur(b.total_eur),
-      extra: `${usd(b.price)} · cambio ${toInput(b.fx_rate)}${orderText(b)}`,
+      extra:
+        (inst.kind === 'ETF'
+          ? [tradePrice(b), b.market].filter(Boolean).join(' · ')
+          : `${tradePrice(b)} · cambio ${toInput(b.fx_rate)}`) + orderText(b),
       href: `/operaciones/compras/${b.id}?volver=${back}`,
     })),
     ...d.sells.map((s) => ({
@@ -125,7 +128,7 @@ function InstrumentContent({ id }: { id: string }) {
           </div>
           <div>
             <dt>Precio medio de compra</dt>
-            <dd>{usd(d.avg_price)}</dd>
+            <dd>{unitPrice(inst.kind, d.avg_price)}</dd>
           </div>
           <div>
             <dt>Dividendos netos</dt>
@@ -176,7 +179,7 @@ function InstrumentContent({ id }: { id: string }) {
                       ) : null}
                     </td>
                     <td className="r num">{num(lot.shares)}</td>
-                    <td className="r num">{usd(lot.price)}</td>
+                    <td className="r num">{unitPrice(inst.kind, lot.price)}</td>
                     <td className="r num">{eur(lot.unit_cost_eur)}</td>
                     <td className="r num">{eur(lot.cost_eur)}</td>
                   </tr>

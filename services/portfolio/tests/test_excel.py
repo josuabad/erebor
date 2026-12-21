@@ -9,6 +9,7 @@ from app.excel import WorkbookError, build_workbook, parse_workbook
 
 BUY = {
     "trade_date": date(2026, 2, 10), "kind": "ETF", "ticker": "IWDA", "isin": "IE00B4L5Y983", "name": "iShares",
+    "market": "Xetra",
     "order_number": "000123456789012345", "shares": D("1.12345678"), "price": D("101.5"), "fx_rate": D("0.9214"),
     "amount_eur": D("105.07"), "total_eur": D("106.07"), "notes": "=1+1",
 }
@@ -73,7 +74,22 @@ def test_errors_name_sheet_row_and_column():
 
 def test_missing_columns_are_reported_once():
     parsed = parse_workbook(workbook("Ventas", ["Fecha", "Ticker"], ["01/01/2026", "MSFT"]))
-    assert parsed.errors == ["Ventas: faltan las columnas Títulos, Precio (USD), Cambio USD-EUR."]
+    assert parsed.errors == ["Ventas: faltan las columnas Títulos, Precio (acciones en USD, ETFs en €)."]
+
+
+def test_broker_headers_are_understood():
+    parsed = parse_workbook(
+        workbook(
+            "Compras",
+            ["FECHA", "TÍTULOS", "VALOR", "ISIN", "TICKET_SYMBOL", "MERCADO", "PRECIO", "IMPORTE_OPERACION", "IMPORTE_TOTAL", "COMISION", "TIPO"],
+            ["10/02/2026", 10, "iShares Core", "IE00B4L5Y983", "IWDA", "XETRA", "102,35", 1023.5, 1026.5, 3, "ETF"],
+        )
+    )
+    assert parsed.errors == []
+    [(_, row)] = parsed.rows["buys"]
+    assert (row["ticker"], row["name"], row["market"]) == ("IWDA", "iShares Core", "XETRA")
+    assert (row["price"], row["amount_eur"], row["total_eur"]) == (D("102.35"), D("1023.50"), D("1026.50"))
+    assert row["fx_rate"] is None
 
 
 @pytest.mark.parametrize("content", [b"", b"hola", workbook("Hoja1", ["Fecha"])])

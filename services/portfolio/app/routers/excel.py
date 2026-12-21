@@ -47,6 +47,8 @@ def export_excel(user: User, db: DB) -> Response:
             "ticker": op.instrument.ticker,
             "isin": op.instrument.isin,
             "name": op.instrument.name,
+            # ETFs are in euros: no exchange rate to show.
+            **({"fx_rate": None} if op.instrument.kind == "ETF" and getattr(op, "fx_rate", None) == 1 else {}),
         }
 
     content = build_workbook(
@@ -123,6 +125,15 @@ class _Importer:
         if kind is None:
             self.fail(sheet, row, f"«Tipo» debe ser Acción o ETF, no «{label}».")
         return kind
+
+    def with_rate(self, sheet: str, row: int, kind: str, values: dict) -> dict | None:
+        """ETFs are in euros, so their exchange rate is 1; stocks need one."""
+        if values["fx_rate"] is None:
+            if kind != "ETF":
+                self.fail(sheet, row, "«Cambio USD-EUR» es obligatorio en las acciones. Si cotiza en euros, escribe 1.")
+                return None
+            values = {**values, "fx_rate": Decimal(1)}
+        return _with_amounts(values)
 
     def find(self, ticker: str) -> Instrument | None:
         return self.db.scalar(
@@ -205,15 +216,16 @@ class _Importer:
         bodies = []
         for number, values in rows:
             kind = self.kind("buys", number, values["kind"])
-            if kind is None:
+            filled = kind and self.with_rate("buys", number, kind, values)
+            if not filled:
                 continue
-            body = self.validate("buys", BuyIn, number, {**_with_amounts(values), "kind": kind})
+            body = self.validate("buys", BuyIn, number, {**filled, "kind": kind})
             if body is not None:
                 bodies.append((number, body.ticker, body))
         for number, ticker, body in self.match_existing("buys", ticker_of, bodies):
             created = self.find(ticker) is None
             try:
-                inst = _upsert_instrument(self.db, self.user, body)
+                inst = _upsert_instrument(self.db, self.user, body, rename=False)
             except HTTPException as exc:
                 self.fail("buys", number, exc.detail)
                 continue
@@ -245,13 +257,15 @@ class _Importer:
         schema, model, apply = (
             (SellIn, Sell, _apply_sell) if sheet == "sells" else (DividendIn, Dividend, _apply_dividend)
         )
-        fill = _with_amounts if sheet == "sells" else _with_net
         bodies = []
         for number, values in rows:
             inst = self.instrument_for(sheet, number, values["ticker"].upper())
             if inst is None:
                 continue
-            body = self.validate(sheet, schema, number, {**fill(values), "instrument_id": inst.id})
+            filled = self.with_rate(sheet, number, inst.kind, values) if sheet == "sells" else _with_net(values)
+            if filled is None:
+                continue
+            body = self.validate(sheet, schema, number, {**filled, "instrument_id": inst.id})
             if body is not None:
                 bodies.append((number, inst.ticker, body))
                 ticker_of[inst.id] = inst.ticker

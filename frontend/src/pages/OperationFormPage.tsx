@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
-import { BuyForm } from '../forms/BuyForm'
+import { StockBuyForm } from '../forms/StockBuyForm'
 import { DividendForm } from '../forms/DividendForm'
+import { EtfBuyForm } from '../forms/EtfBuyForm'
 import { SellForm } from '../forms/SellForm'
 import { useBackTo } from '../forms/kit'
 import { IconBuy, IconCoins, IconLayers, IconSell } from '../components/icons'
@@ -14,7 +15,7 @@ export type Variant = 'compra-accion' | 'compra-etf' | 'venta' | 'dividendo'
 
 const VARIANTS: Record<Variant, { title: string; text: string; icon: ReactNode }> = {
   'compra-accion': { title: 'Compra de acciones', text: 'Fecha, ticker, títulos, precio y cambio USD-EUR.', icon: <IconBuy /> },
-  'compra-etf': { title: 'Compra de ETF', text: 'Igual que una acción, con su ISIN de 12 caracteres.', icon: <IconLayers /> },
+  'compra-etf': { title: 'Compra de ETF', text: 'Fecha, títulos, valor, ISIN, ticker, mercado e importes en euros.', icon: <IconLayers /> },
   venta: { title: 'Venta', text: 'EREBOR calcula la ganancia o pérdida por FIFO.', icon: <IconSell /> },
   dividendo: { title: 'Dividendo', text: 'Bruto, retención en origen, en España y neto.', icon: <IconCoins /> },
 }
@@ -57,8 +58,8 @@ export function NewOperationPage({ variant }: { variant: string }) {
       <Suspense fallback={<PageSkeleton />}>
         <Reveal>
           <div>
-            {variant === 'compra-accion' ? <BuyForm kind="STOCK" /> : null}
-            {variant === 'compra-etf' ? <BuyForm kind="ETF" /> : null}
+            {variant === 'compra-accion' ? <StockBuyForm /> : null}
+            {variant === 'compra-etf' ? <EtfBuyForm /> : null}
             {variant === 'venta' ? <SellForm instrumentId={instrumentId} /> : null}
             {variant === 'dividendo' ? <DividendForm instrumentId={instrumentId} /> : null}
           </div>
@@ -96,7 +97,8 @@ export function EditOperationPage({ tab, id }: { tab: string; id: string }) {
 
 function EditBuy({ id }: { id: string }) {
   const buy = useData<Buy>(keys.buy(id))
-  return <BuyForm key={buy.id} kind={buy.instrument.kind} initial={buy} />
+  const Form = buy.instrument.kind === 'ETF' ? EtfBuyForm : StockBuyForm
+  return <Form key={buy.id} initial={buy} />
 }
 
 function EditSell({ id }: { id: string }) {

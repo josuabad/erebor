@@ -4,7 +4,7 @@ import { AllocationBars, DividendsChart, KindSplit, QuarterChart } from '../comp
 import { IconMountain, IconPlus } from '../components/icons'
 import { Empty, KindBadge, Page, PageHeader, PageSkeleton, Reveal, Ticker } from '../components/ui'
 import { keys, prefetch, useData } from '../lib/data'
-import { date, eur, num, pct, signed, usd } from '../lib/format'
+import { date, eur, num, pct, signed, unitPrice } from '../lib/format'
 import { Link, useRouter, withQuery } from '../lib/router'
 import type { Instrument, Kind, Summary } from '../lib/types'
 
@@ -128,7 +128,7 @@ function AssetCard({ instrument, summary }: { instrument: Instrument; summary: S
         </div>
         <div>
           <dt>Precio medio de compra</dt>
-          <dd>{position ? usd(position.avg_price) : '—'}</dd>
+          <dd>{position ? unitPrice(instrument.kind, position.avg_price) : '—'}</dd>
         </div>
         <div>
           <dt>Coste medio por título</dt>
@@ -340,7 +340,7 @@ function PortfolioContent() {
                       <KindBadge kind={p.instrument.kind} />
                     </td>
                     <td className="r num">{num(p.shares)}</td>
-                    <td className="r num">{usd(p.avg_price)}</td>
+                    <td className="r num">{unitPrice(p.instrument.kind, p.avg_price)}</td>
                     <td className="r num">{eur(p.avg_cost_eur)}</td>
                     <td className="r num">{eur(p.cost_eur)}</td>
                     <td className="r num">{pct(p.weight)}</td>

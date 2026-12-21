@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Field } from '../components/Field'
 import { Alert } from '../components/ui'
 import { keys, useData, useOptionalData } from '../lib/data'
-import { eur, num, round2, toInput, todayIso } from '../lib/format'
+import { eur, num, priceInEur, round2, toInput, todayIso } from '../lib/format'
 import type { Instrument, Sell } from '../lib/types'
-import { FormShell, n, tradeAmount, useBackTo, useOperationForm } from './kit'
+import { FormShell, n, OrderNumberField, tradeAmount, useBackTo, useOperationForm } from './kit'
 
 export function SellForm({ initial, instrumentId }: { initial?: Sell; instrumentId?: string | null }) {
   const backTo = useBackTo('ventas')
@@ -13,7 +13,9 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
   const [instrument, setInstrument] = useState(String(initial?.instrument.id ?? instrumentId ?? ''))
   const [tradeDate, setTradeDate] = useState(initial?.trade_date ?? todayIso())
   const [shares, setShares] = useState(toInput(initial?.shares))
-  const [price, setPrice] = useState(toInput(initial?.price))
+  const [price, setPrice] = useState(
+    initial ? toInput(initial.instrument.kind === 'ETF' ? priceInEur(initial) : initial.price) : '',
+  )
   const [fx, setFx] = useState(toInput(initial?.fx_rate))
   const [amount, setAmount] = useState(toInput(initial?.amount_eur))
   const [total, setTotal] = useState(toInput(initial?.total_eur))
@@ -24,8 +26,10 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
     Number(holdings[id] ?? 0) + (initial && String(initial.instrument.id) === id ? Number(initial.shares) : 0)
   const options = instruments.filter((i) => available(String(i.id)) > 0 || String(i.id) === instrument)
 
+  // ETFs are sold in euros: no exchange rate.
+  const isEtf = instruments.find((i) => String(i.id) === instrument)?.kind === 'ETF'
   const sharesN = n(shares)
-  const computedAmount = tradeAmount(sharesN, n(price), n(fx))
+  const computedAmount = tradeAmount(sharesN, n(price), isEtf ? 1 : n(fx))
   const amountN = n(amount) ?? computedAmount
   const totalN = n(total) ?? amountN
   const fees = amountN !== null && totalN !== null ? round2(amountN - totalN) : null
@@ -38,7 +42,7 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
     backTo,
     build: (r) => {
       const amountValue = r.decimal('amount_eur', {
-        fallback: tradeAmount(n(r.text('shares')), n(r.text('price')), n(r.text('fx_rate'))),
+        fallback: tradeAmount(n(r.text('shares')), n(r.text('price')), isEtf ? 1 : n(r.text('fx_rate'))),
       })
       const totalValue = r.decimal('total_eur', { fallback: n(amountValue) })
       if (Number(totalValue) > Number(amountValue)) {
@@ -49,7 +53,7 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
         trade_date: r.required('trade_date'),
         shares: r.decimal('shares', { positive: true }),
         price: r.decimal('price'),
-        fx_rate: r.decimal('fx_rate', { positive: true }),
+        fx_rate: isEtf ? '1' : r.decimal('fx_rate', { positive: true }),
         amount_eur: amountValue,
         total_eur: totalValue,
         order_number: r.text('order_number') || null,
@@ -127,16 +131,18 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
         <legend>Precio e importes</legend>
         <div className="form-grid">
           <Field.Root error={e.price}>
-            <Field.Label>Precio por título (USD)</Field.Label>
+            <Field.Label>Precio por título ({isEtf ? '€' : 'USD'})</Field.Label>
             <Field.Decimal name="price" value={price} onChange={(ev) => setPrice(ev.target.value)} placeholder="450,00…" />
             <Field.Error />
           </Field.Root>
-          <Field.Root error={e.fx_rate}>
-            <Field.Label>Cambio USD-EUR</Field.Label>
-            <Field.Decimal name="fx_rate" value={fx} onChange={(ev) => setFx(ev.target.value)} placeholder="0,9214…" />
-            <Field.Hint>Euros por 1 dólar. Si cotiza en euros, escribe 1.</Field.Hint>
-            <Field.Error />
-          </Field.Root>
+          {isEtf ? null : (
+            <Field.Root error={e.fx_rate}>
+              <Field.Label>Cambio USD-EUR</Field.Label>
+              <Field.Decimal name="fx_rate" value={fx} onChange={(ev) => setFx(ev.target.value)} placeholder="0,9214…" />
+              <Field.Hint>Euros por 1 dólar. Si cotiza en euros, escribe 1.</Field.Hint>
+              <Field.Error />
+            </Field.Root>
+          )}
           <Field.Root error={e.amount_eur}>
             <Field.Label>Importe bruto (€)</Field.Label>
             <Field.Decimal
@@ -176,19 +182,7 @@ export function SellForm({ initial, instrumentId }: { initial?: Sell; instrument
         </div>
       </dl>
 
-      <Field.Root>
-        <Field.Label optional="opcional">Número de orden</Field.Label>
-        <Field.Input
-          name="order_number"
-          defaultValue={initial?.order_number ?? ''}
-          maxLength={64}
-          spellCheck={false}
-          className="input mono"
-          placeholder="0123456789…"
-          translate="no"
-        />
-        <Field.Hint>El que da tu bróker, para localizar la operación en su extracto.</Field.Hint>
-      </Field.Root>
+      <OrderNumberField initial={initial?.order_number} />
 
       <Field.Root>
         <Field.Label optional="opcional">Notas</Field.Label>
