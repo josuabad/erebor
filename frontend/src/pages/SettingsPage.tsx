@@ -10,17 +10,19 @@ import { keys, useData } from '../lib/data'
 import { date } from '../lib/format'
 import { setTheme, useThemeChoice, type ThemeChoice } from '../lib/theme'
 import type { User } from '../lib/types'
+import { BackupsSection } from './BackupsSection'
 
 export function SettingsPage() {
   const user = useUser()
   return (
     <Page>
-      <PageHeader title="Ajustes" subtitle="Tu cuenta, la apariencia y, si eres administrador, las cuentas de tu familia." />
+      <PageHeader title="Ajustes" subtitle="Tu cuenta, la apariencia, las copias de seguridad y, si eres administrador, las cuentas de tu familia." />
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <ProfileForm />
         <PasswordForm />
         <Appearance />
       </div>
+      <BackupsSection />
       {user.role === 'admin' ? (
         <Suspense fallback={<Skeleton height={240} />}>
           <UsersAdmin />
@@ -224,9 +226,9 @@ function UserRow({ user: u, isMe }: { user: User; isMe: boolean }) {
       <td className="num muted">{u.last_login_at ? date(u.last_login_at.slice(0, 10)) : 'Nunca'}</td>
       <td>
         <div className="row-actions">
-          <ResetPasswordButton user={u} />
           {isMe ? null : (
             <>
+              <ResetPasswordButton user={u} />
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"

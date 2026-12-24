@@ -216,4 +216,40 @@ export interface TaxReport {
   modelo_720_threshold_eur: Decimal
 }
 
+export interface BackupCopy {
+  /** Only administrators receive it in the status. */
+  name?: string
+  date: string
+  kind: 'cambio' | 'mensual' | 'manual' | 'antes-de-restaurar' | 'antigua'
+  /** Of the whole family. Null when the copy cannot be read or is of the old format. */
+  operations: number | null
+}
+
+export interface BackupRequest {
+  /** Null while it is queued. */
+  id: string | null
+  action: 'copy' | 'restore' | 'onedrive' | null
+  state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted'
+  message: string | null
+  finished: string | null
+}
+
+export interface BackupStatus {
+  service: 'ok' | 'starting' | 'silent'
+  last: BackupCopy | null
+  pending_since: string | null
+  request: BackupRequest | null
+  alerts: ('silent' | 'failed' | 'pending' | 'onedrive' | 'excel')[]
+  /** Only for administrators. */
+  onedrive?: { marked?: string | null; pending_since?: string | null; copy?: string }
+}
+
+export const BACKUP_KIND_LABEL: Record<BackupCopy['kind'], string> = {
+  cambio: 'Tras un cambio',
+  mensual: 'Mensual',
+  manual: 'A petición',
+  'antes-de-restaurar': 'Antes de restaurar',
+  antigua: 'Formato antiguo',
+}
+
 export const KIND_LABEL: Record<Kind, string> = { STOCK: 'Acción', ETF: 'ETF' }

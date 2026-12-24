@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     internal_api_key: str
     portfolio_internal_url: str = "http://portfolio:8000"
 
+    # Without a heartbeat for this long, the backup service is considered down.
+    backup_silence_seconds: int = 60
+
     login_max_failures: int = 5
     login_lockout_seconds: int = 300
 

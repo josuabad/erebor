@@ -2,18 +2,20 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Annotated
 
 import httpx
 import jwt
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from . import backups
 from .config import get_settings
-from .db import SessionLocal, get_db
+from .db import SessionLocal
+from .deps import DB, AdminUser, CurrentUser, check_throttle, client_key, throttle
 from .models import User
+from .restart import STARTED_WITH, watch_restores
 from .schemas import (
     LoginIn,
     PasswordChange,
@@ -24,7 +26,6 @@ from .schemas import (
     normalise_username,
 )
 from .security import (
-    LoginThrottle,
     create_token,
     decode_token,
     hash_password,
@@ -34,7 +35,6 @@ from .security import (
 
 log = logging.getLogger("erebor.auth")
 settings = get_settings()
-throttle = LoginThrottle(settings.login_max_failures, settings.login_lockout_seconds)
 
 
 def bootstrap_admin() -> None:
@@ -61,12 +61,13 @@ def bootstrap_admin() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     bootstrap_admin()
+    watch_restores()
+    backups.control.watch()
     yield
 
 
 app = FastAPI(title="EREBOR auth", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-
-DB = Annotated[Session, Depends(get_db)]
+app.include_router(backups.router)
 
 
 def set_session_cookie(response: Response, user: User) -> None:
@@ -86,35 +87,9 @@ def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(settings.cookie_name, path="/", samesite="strict", httponly=True)
 
 
-def current_user(request: Request, db: DB) -> User:
-    token = request.cookies.get(settings.cookie_name)
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Inicia sesión para continuar.")
-    try:
-        claims = decode_token(token)
-        user = db.get(User, uuid.UUID(claims["sub"]))
-    except (jwt.PyJWTError, ValueError):
-        user = None
-    if user is None or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Tu sesión ha caducado. Vuelve a iniciar sesión.")
-    return user
-
-
-CurrentUser = Annotated[User, Depends(current_user)]
-
-
-def admin_user(user: CurrentUser) -> User:
-    if user.role != "admin":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo un administrador puede hacer esto.")
-    return user
-
-
-AdminUser = Annotated[User, Depends(admin_user)]
-
-
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "restored": STARTED_WITH}
 
 
 # ---------------------------------------------------------------- session
@@ -123,14 +98,8 @@ def health() -> dict:
 @app.post("/api/auth/login", response_model=UserOut)
 def login(body: LoginIn, request: Request, response: Response, db: DB) -> User:
     username = body.username.strip().lower()
-    key = (request.client.host if request.client else "?", username)
-    locked = throttle.seconds_locked(key)
-    if locked:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            f"Demasiados intentos fallidos. Espera {max(1, locked // 60)} min y vuelve a intentarlo.",
-            headers={"Retry-After": str(locked)},
-        )
+    key = client_key(request, username)
+    check_throttle(key)
     user = db.scalar(select(User).where(User.username == username))
     ok = verify_password(user.password_hash if user else None, body.password)
     if not ok or user is None or not user.is_active:
@@ -176,9 +145,13 @@ def update_profile(body: ProfileUpdate, user: CurrentUser, response: Response, d
 
 
 @app.post("/api/auth/me/password", status_code=status.HTTP_204_NO_CONTENT)
-def change_password(body: PasswordChange, user: CurrentUser, db: DB) -> None:
+def change_password(body: PasswordChange, user: CurrentUser, request: Request, db: DB) -> None:
+    key = client_key(request, user.username)
+    check_throttle(key)
     if not verify_password(user.password_hash, body.current_password):
+        throttle.fail(key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta.")
+    throttle.reset(key)
     user.password_hash = hash_password(body.new_password)
     db.commit()
 
@@ -220,6 +193,9 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, admin: AdminUser, db: DB) 
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta."
         )
+    if user.id == admin.id and body.password is not None:
+        # It asks for the current one, which also protects the restore of a copy.
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Para cambiar tu contraseña, usa el apartado Contraseña de Ajustes.")
     if body.display_name is not None:
         user.display_name = body.display_name.strip()
     if body.role is not None:

@@ -17,6 +17,13 @@ const numFmt = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 8, useGrou
 const rateFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 4, maximumFractionDigits: 6 })
 const pctFmt = new Intl.NumberFormat(LOCALE, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 })
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short', timeZone: 'UTC' })
 const monthLongFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
@@ -38,6 +45,8 @@ export const pct = (v: string | number) => pctFmt.format(n(v))
 
 /** ISO yyyy-mm-dd, rendered without timezone drift. */
 export const date = (iso: string) => dateFmt.format(new Date(`${iso}T00:00:00Z`))
+/** A moment (ISO, with its time zone) in the local time of this device. */
+export const dateTime = (iso: string) => dateTimeFmt.format(new Date(iso))
 export const monthShort = (month: number) => monthFmt.format(new Date(Date.UTC(2000, month, 1)))
 export const monthLong = (ym: string) => monthLongFmt.format(new Date(`${ym}-01T00:00:00Z`))
 

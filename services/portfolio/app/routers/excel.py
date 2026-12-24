@@ -5,6 +5,7 @@ that was missing. Operations already registered are skipped, so re-importing an 
 It is all or nothing: with a single error, nothing is saved.
 """
 
+import uuid
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -37,8 +38,12 @@ KIND_BY_LABEL = {"accion": "STOCK", "acción": "STOCK", "stock": "STOCK", "etf":
 
 @router.get("/export")
 def export_excel(user: User, db: DB) -> Response:
+    return export_response(db, user.id)
+
+
+def export_response(db: Session, user_id: uuid.UUID) -> Response:
     def rows(model, order) -> list:
-        return list(db.scalars(select(model).where(model.user_id == user.id).order_by(order, model.id)))
+        return list(db.scalars(select(model).where(model.user_id == user_id).order_by(order, model.id)))
 
     def base(op) -> dict:
         return {

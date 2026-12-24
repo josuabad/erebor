@@ -38,6 +38,9 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Falta INTERNAL_API_KEY en .env}
       PORTFOLIO_INTERNAL_URL: http://portfolio:8000
       TZ: Europe/Madrid
+      BACKUP_SILENCE_SECONDS: ${BACKUP_SILENCE_SECONDS:-60}
+    volumes:
+      - control:/control
     depends_on:
       db: { condition: service_healthy }
     networks: [backend]
@@ -50,6 +53,8 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       TZ: Europe/Madrid
+    volumes:
+      - control:/control:ro
     depends_on:
       db: { condition: service_healthy }
     networks: [backend]
@@ -76,10 +81,16 @@ services:
       BACKUP_POLL_SECONDS: ${BACKUP_POLL_SECONDS:-10}
       BACKUP_QUIET_SECONDS: ${BACKUP_QUIET_SECONDS:-120}
       BACKUP_MAX_WAIT_SECONDS: ${BACKUP_MAX_WAIT_SECONDS:-600}
+      BACKUP_RETRY_SECONDS: ${BACKUP_RETRY_SECONDS:-300}
+      BACKUP_EXCEL_WAIT_SECONDS: ${BACKUP_EXCEL_WAIT_SECONDS:-90}
+      BACKUP_UNREADABLE_SECONDS: ${BACKUP_UNREADABLE_SECONDS:-120}
+      # Only to ask the portfolio service for the monthly Excel files.
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       TZ: Europe/Madrid
     volumes:
       - ./services/backup:/app:ro
       - ${BACKUP_DIR:-./backups}:/backups
+      - control:/control
     healthcheck:
       test: ["CMD", "/bin/sh", "/app/backup.sh", "health"]
       interval: 30s
@@ -93,6 +104,8 @@ services:
 
 volumes:
   pgdata:
+  # Requests from auth to backup, and what backup tells the app. It holds no data: it can be lost.
+  control:
 
 networks:
   backend:

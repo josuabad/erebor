@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAuth, useUser } from '../auth/AuthProvider'
 import { Link, useRouter } from '../lib/router'
+import { BackupNotices } from './BackupNotices'
 import {
   BrandMark,
   IconDashboard,
@@ -97,6 +98,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="main" className="main" tabIndex={-1}>
+        <BackupNotices />
         {children}
       </main>
 

@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from dataclasses import dataclass
 from typing import Annotated
@@ -37,7 +38,8 @@ def current_principal(request: Request) -> Principal:
 
 
 def internal_only(x_internal_key: Annotated[str | None, Header()] = None) -> None:
-    if not x_internal_key or x_internal_key != get_settings().internal_api_key:
+    expected = get_settings().internal_api_key.encode()
+    if not x_internal_key or not secrets.compare_digest(x_internal_key.encode(), expected):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Forbidden")
 
 

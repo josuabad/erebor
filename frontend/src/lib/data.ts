@@ -42,4 +42,6 @@ export const keys = {
   taxYears: '/api/portfolio/tax',
   tax: (year: string | number) => `/api/portfolio/tax/${year}`,
   users: '/api/auth/users',
+  backups: '/api/auth/backups',
+  backupStatus: '/api/auth/backups/status',
 }

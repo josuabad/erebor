@@ -1095,6 +1095,30 @@ a.ticker:hover .ticker-symbol {
   background: var(--surface-2);
 }
 
+/* Notices about the backups, above every page */
+.notices {
+  display: grid;
+  gap: 10px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.notices:not(:empty) {
+  margin-bottom: 20px;
+}
+
+.notice-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
+}
+
 /* Choice cards for the operation type */
 .choices {
   display: grid;

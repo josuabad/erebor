@@ -14,7 +14,7 @@
   <a href="#puesta-en-marcha">Puesta en marcha</a> ·
   <a href="#qué-se-registra">Qué se registra</a> ·
   <a href="#cómo-calcula-la-fiscalidad">Fiscalidad</a> ·
-  <a href="#copias-de-seguridad">Copias de seguridad</a> ·
+  <a href="#gestión-de-copias-de-seguridad">Copias de seguridad</a> ·
   <a href="#arquitectura">Arquitectura</a> ·
   <a href="#desarrollo">Desarrollo</a>
 </p>
@@ -131,10 +131,88 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 > Es una **estimación orientativa** con los datos de EREBOR: no incluye otros rendimientos ni pérdidas de años anteriores.
 > Contrasta siempre con los datos fiscales de la Agencia Tributaria. Los números de casilla son orientativos.
 
-## Copias de seguridad
+## Gestión de Copias de Seguridad
 
-El servicio `backup` guarda en `./backups` copias completas, con los usuarios y las operaciones de toda la familia. Cada copia es un
-único archivo `.tar`:
+EREBOR guarda en la carpeta `backups` copias completas, con los usuarios y las operaciones de toda la familia. Se hacen solas, y cada
+una es un único archivo `.tar`. Antes de darla por buena, la restaura en una base de datos temporal y comprueba que es igual a la real.
+
+- [Hacer una copia ahora](#hacer-una-copia-ahora)
+- [Llevar las copias a OneDrive](#llevar-las-copias-a-onedrive)
+- [Restaurar una copia](#restaurar-una-copia)
+- [Restaurar en un ordenador nuevo](#restaurar-en-un-ordenador-nuevo)
+- [Tipos de copia y cuánto se conservan](#tipos-de-copia-y-cuánto-se-conservan)
+- [Avisos](#avisos)
+
+### Hacer una copia ahora
+
+Conviene, por ejemplo, antes de actualizar EREBOR. **Desde la app** (cualquier usuario):
+
+1. Entra en **Ajustes** y baja hasta **Copias de seguridad**.
+2. Pulsa **Crear Copia Ahora**. Se admite una por minuto.
+3. Espera a que la fecha de «Última copia comprobada» cambie.
+
+**Desde la terminal**, en la carpeta de EREBOR:
+
+```sh
+docker compose exec backup sh /app/backup.sh now
+```
+
+### Llevar las copias a OneDrive
+
+Si pierdes el portátil, solo podrás recuperar lo que tengas fuera de él. Hazlo al menos cada dos semanas si registras operaciones:
+
+1. Abre la carpeta `backups` de EREBOR en el explorador de archivos.
+2. **Copia** (Ctrl + C) estos elementos:
+   - el `.tar` más reciente: el nombre lleva la fecha y la hora UTC, `erebor-AAAAMMDDTHHMMSSZ-tipo.tar`;
+   - el `.tar` mensual de este mes, `erebor-…-mensual.tar`, si aún no lo tienes allí;
+   - la carpeta `excel/AAAA-MM` de este mes, si aún no la tienes allí.
+3. **Pégalos** (Ctrl + V) en una carpeta privada de OneDrive.
+4. Un administrador pulsa **Ya la he copiado** en el aviso o en **Ajustes → Copias de seguridad**.
+
+> [!IMPORTANT]
+> Cópialos, no los muevas: si falta la copia mensual, EREBOR la vuelve a hacer con los datos de hoy. No les cambies el nombre.
+> Contienen los datos de toda la familia: no compartas esa carpeta.
+
+### Restaurar una copia
+
+Restaurar sustituye los datos de **todos** los usuarios, también sus cuentas y contraseñas. La copia se comprueba primero: si está
+dañada, no se cambia nada. Antes de sustituirlos, se guarda una copia de los datos actuales (`antes-de-restaurar`).
+
+**Desde la app** (solo administradores):
+
+1. Si la copia está en OneDrive, ponla en la carpeta `backups`, sin descomprimirla ni cambiarle el nombre.
+2. Entra en **Ajustes → Copias de seguridad → Restaurar una copia**. Aparece en la lista en unos segundos.
+3. Pulsa **Restaurar…** en la que quieras, lee el aviso y escribe tu contraseña.
+4. Espera a que termine; la app deja de responder unos segundos. Si tu cuenta no estaba en la copia o ha cambiado, tendrás que volver
+   a entrar con la contraseña de entonces.
+
+**Desde la terminal**, en la carpeta de EREBOR y con la app en marcha:
+
+1. Mira la lista de copias:
+
+   ```sh
+   docker compose exec backup sh /app/restore.sh
+   ```
+
+2. Restaura una:
+
+   ```sh
+   docker compose exec backup sh /app/restore.sh erebor-20261224T101500Z-cambio.tar
+   ```
+
+Los servicios se reinician solos al terminar. Las parejas de archivos `.dump` de versiones anteriores también sirven: necesitas los dos
+archivos y, en la terminal, escribes su fecha y hora (`AAAAMMDD-HHMMSS`) en vez del nombre.
+
+### Restaurar en un ordenador nuevo
+
+1. Instala EREBOR como en [Puesta en marcha](#puesta-en-marcha). El `.env` nuevo sirve: no hace falta el antiguo.
+2. Copia el `.tar` más reciente de OneDrive en la carpeta `backups`.
+3. Entra como `admin`, con la contraseña del `.env` nuevo, y restáuralo desde **Ajustes** o desde la terminal.
+4. Cada uno vuelve a entrar con su usuario y su contraseña de siempre.
+5. Borra de `backups` lo que se creó al instalar, todavía vacío: el `.tar` mensual con 0 operaciones y la carpeta `excel` de este mes. Se
+   vuelven a hacer solos con los datos restaurados.
+
+### Tipos de copia y cuánto se conservan
 
 | Copia | Cuándo se hace | Cuánto se conserva |
 |-------|----------------|--------------------|
@@ -143,36 +221,24 @@ El servicio `backup` guarda en `./backups` copias completas, con los usuarios y 
 | `manual` | Cuando la pidas | No se borra |
 | `antes-de-restaurar` | Sola, justo antes de restaurar otra | No se borra |
 
-Antes de dar por buena una copia, se restaura en una base de datos temporal y se comprueba que es igual a la real. Las copias
-`cambio` caducan de una en una, y nunca si son de las 10 más recientes o tienen más operaciones que la nueva.
+Las copias `cambio` caducan de una en una, y nunca si son de las 10 más recientes o tienen más operaciones que la nueva.
 
-Para hacer una copia ahora mismo, por ejemplo antes de actualizar:
+Con la mensual se crea la carpeta `backups/excel/AAAA-MM`, con un Excel por persona para ver las operaciones sin EREBOR. También va
+dentro del `.tar`. Nunca se sobrescribe: si quieres rehacerla, borra la carpeta y saldrá con los datos de ese momento.
 
-```sh
-docker compose exec backup sh /app/backup.sh now
-```
+### Avisos
 
-> [!IMPORTANT]
-> Copia los `.tar` a otro sitio (un USB o la nube), al menos la mensual y la última tras registrar operaciones. Si pierdes el
-> portátil, solo podrás recuperar lo que hayas copiado fuera. Contienen datos de toda la familia: guárdalos en un sitio privado.
+Aparecen en la parte superior de todas las páginas:
 
-`docker compose ps` muestra `backup` como `unhealthy` si las copias fallan; `docker compose logs backup` dice por qué.
+| Aviso | Quién lo ve | Qué hacer |
+|-------|-------------|-----------|
+| La última copia ha fallado | Todos | Se reintenta cada 5 minutos. Si sigue, mira si queda espacio en el disco y `docker compose logs backup` |
+| El servicio de copias no responde | Todos | `docker compose up -d` |
+| Hay cambios sin copiar desde hace más de una hora | Todos | Pulsa **Crear Copia Ahora**; si falla, `docker compose logs backup` |
+| Cambios de hace más de 14 días sin llevar a OneDrive | Administradores | [Llévalos](#llevar-las-copias-a-onedrive) y pulsa **Ya la he copiado** |
+| No se ha podido generar el Excel mensual | Administradores | Se reintenta cada 5 minutos. Comprueba con `docker compose ps` que `portfolio` está en marcha |
 
-### Restaurar
-
-Con la app en marcha:
-
-```sh
-docker compose exec backup sh /app/restore.sh                  # lista las copias
-docker compose exec backup sh /app/restore.sh NOMBRE.tar       # restaura una
-docker compose restart auth portfolio                          # imprescindible al terminar
-```
-
-Restaurar sustituye los datos de **todos** los usuarios. La copia se comprueba primero: si está dañada, no se cambia nada. Las parejas
-de archivos `.dump` de versiones anteriores también sirven: en vez del nombre, escribe su fecha y hora (`AAAAMMDD-HHMMSS`).
-
-En un **ordenador nuevo**, instala EREBOR como en [Puesta en marcha](#puesta-en-marcha), pon la copia en `backups` y restaura igual.
-No hace falta el `.env` antiguo, y cada uno entra con su contraseña de siempre.
+`docker compose ps` también muestra `backup` como `unhealthy` si las copias fallan.
 
 ## Arquitectura
 
@@ -184,6 +250,8 @@ flowchart LR
   auth --> db[(PostgreSQL 18)]
   pf --> db
   db --> bk["backup<br/>pg_dump"] --> dir[("./backups")]
+  auth <-->|"peticiones y estado"| bk
+  pf -->|"Excel mensual"| bk
 ```
 
 | Servicio    | Qué hace |
@@ -192,7 +260,7 @@ flowchart LR
 | `auth`      | Usuarios, contraseñas (Argon2) y sesiones. Emite un JWT en una cookie `HttpOnly` + `SameSite=Strict`. Limita los intentos de inicio de sesión. |
 | `portfolio` | Operaciones, motor fiscal (FIFO, regla de 2 meses, IRPF) e informes. Valida el JWT; nunca ve contraseñas. |
 | `db`        | PostgreSQL 18. Cada servicio tiene su propia base de datos y su propio rol. |
-| `backup`    | Copia ambas bases en `./backups` tras cada cambio, cada mes y cuando se le pide. Comprueba cada copia restaurándola. |
+| `backup`    | Copia ambas bases en `./backups` tras cada cambio, cada mes y cuando se le pide. Comprueba cada copia restaurándola. Atiende lo que se pide en Ajustes: `auth` solo le deja la petición en un volumen compartido, sin acceso a las copias. |
 
 ## Desarrollo
 

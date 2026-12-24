@@ -7,6 +7,7 @@
 #   --forzar                            goes on although the content does not match the manifest
 set -u
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/control.sh"
 
 name=
 force=
@@ -33,16 +34,25 @@ fi
 
 fail() { echo "ERROR: $*" >&2; echo "No se ha cambiado nada: tus datos siguen como estaban." >&2; exit 1; }
 folder=$(mktemp -d /tmp/restaurar.XXXXXX) || exit 1
-trap 'rm -rf "/tmp/restaurar.${folder#/tmp/restaurar.}"; reopen; drop erebor_nueva_' EXIT
-trap 'exit 1' INT TERM
+swapping= # Set from the moment the services lose their connections until they have restarted.
+finish() {
+  rm -rf "/tmp/restaurar.${folder#/tmp/restaurar.}"
+  reopen
+  drop erebor_nueva_
+  [ -z "$swapping" ] || date -u "+%Y%m%dT%H%M%SZ-$$-x" | publish restored # Cut short: restarting them is harmless.
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+step() { echo "$1"; report running "$1"; }
 lock
 
-echo "1/4 Comprobando la copia..."
+step "1/4 Comprobando la copia..."
 expected=
 case "$name" in
   *.tar)
     [ -f "$BACKUPS/$name" ] || fail "no existe backups/$name"
     unpack "$BACKUPS/$name" "$folder" || fail "el archivo está dañado o incompleto. Prueba con otra copia."
+    unpack_excel "$BACKUPS/$name" "$folder" || echo "    AVISO: los Excel que acompañan a esta copia están dañados. No hacen falta para restaurar."
     expected=$(sed -n 's/^huella: //p' "$folder/manifiesto.txt")
     ;;
   *)
@@ -59,19 +69,26 @@ elif [ "$(digest "$restored")" != "$expected" ]; then
   [ -n "$force" ] || fail "el contenido no coincide con su manifiesto. Para restaurarla igualmente, añade --forzar."
   echo "    AVISO: el contenido no coincide con su manifiesto."
 fi
+# An older version of EREBOR could not start with those databases.
+for part in auth portfolio; do
+  theirs=$(sql "erebor_nueva_$part" -c "SELECT max(version_num) FROM alembic_version" 2>/dev/null)
+  ours=$(sql "erebor_$part" -c "SELECT max(version_num) FROM alembic_version" 2>/dev/null)
+  [ -z "$ours" ] || [ "$(printf '%s\n%s\n' "$ours" "$theirs" | LC_ALL=C sort | tail -n 1)" = "$ours" ] ||
+    fail "la copia es de una versión más nueva de EREBOR. Actualiza EREBOR en este ordenador y vuelve a intentarlo."
+done
 summary erebor_nueva_
 
-echo "2/4 Guardando los datos actuales..."
+step "2/4 Guardando los datos actuales..."
+copied=
 if make_copy antes-de-restaurar; then
-  previous=
+  copied=$(field "$STATE" huella)
 else
-  previous="erebor_previa_$(date -u +%Y%m%d%H%M%S)_"
   echo "    No se han podido copiar: se conservarán dentro de PostgreSQL."
 fi
+old="erebor_previa_$(date -u +%Y%m%d%H%M%S)_"
 
-echo "3/4 Cambiando los datos..."
-old=${previous:-erebor_anterior_}
-[ -n "$previous" ] || drop "$old"
+step "3/4 Cambiando los datos..."
+swapping=1
 for part in auth portfolio; do
   sql postgres -c "ALTER DATABASE erebor_$part ALLOW_CONNECTIONS false" || fail "no se pueden cerrar las bases de datos."
 done
@@ -85,12 +102,21 @@ sql postgres --single-transaction \
   -c "ALTER DATABASE erebor_portfolio RENAME TO ${old}portfolio" \
   -c "ALTER DATABASE erebor_nueva_portfolio RENAME TO erebor_portfolio" || fail "no se han podido cambiar las bases de datos."
 
-echo "4/4 Terminando..."
-if [ -z "$previous" ]; then
-  drop "$old" # Already in the copy "antes-de-restaurar".
+step "4/4 Adaptando los datos a la versión de la app..."
+# Before anything else: until they restart, the services may not understand the restored data.
+restarted=
+! restart_app || restarted=1
+swapping=
+# Something may have been saved between that copy and the swap: then the old databases are not deleted.
+for part in auth portfolio; do sql postgres -c "ALTER DATABASE ${old}$part ALLOW_CONNECTIONS true"; done
+if [ -n "$copied" ] && last=$(fingerprint "$old") && [ "$(digest "$last")" = "$copied" ]; then
+  drop "$old"
 else
-  echo "    Los datos anteriores están en las bases ${old}auth y ${old}portfolio."
+  echo "    AVISO: puede haber datos guardados durante la restauración que no están en la app ni en ninguna copia. Se conservan en PostgreSQL, en las bases ${old}auth y ${old}portfolio."
 fi
-echo
-echo "Datos restaurados. Falta un paso, imprescindible para adaptarlos a la versión de la app:"
-echo "  docker compose restart auth portfolio"
+if [ -n "$restarted" ]; then
+  echo
+  echo "Datos restaurados. La app ya funciona con ellos."
+else
+  echo "    AVISO: los datos están restaurados, pero la app no se ha reiniciado sola. Ejecuta: docker compose restart auth portfolio"
+fi

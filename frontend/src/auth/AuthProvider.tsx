@@ -36,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actions: AuthContextValue['actions'] = {
     async login(username, password) {
       const user = await api<User>('/api/auth/login', { method: 'POST', body: { username, password } })
+      // After a session that ended on its own (or a restore), what was cached may belong to someone else.
+      await mutate(() => true, undefined, { revalidate: false })
       startTransition(() => setState({ status: 'authenticated', user }))
     },
     async logout() {
