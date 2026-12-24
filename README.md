@@ -133,24 +133,46 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 
 ## Copias de seguridad
 
-El servicio `backup` deja un archivo por base de datos en `./backups`:
+El servicio `backup` guarda en `./backups` copias completas, con los usuarios y las operaciones de toda la familia. Cada copia es un
+único archivo `.tar`:
 
-- cada domingo a las 12:00 (mediodía);
-- unos segundos después de que un usuario pulse «Cerrar sesión» (si la sesión caduca sola, no);
-- al arrancar, si no hay ninguna copia desde el último domingo a las 12:00 (por ejemplo, porque el portátil estaba apagado).
+| Copia | Cuándo se hace | Cuánto se conserva |
+|-------|----------------|--------------------|
+| `cambio` | A los 2 minutos del último cambio (10 como mucho si no paras), al cerrar sesión, o al arrancar si quedó algo sin copiar | 12 meses (`BACKUP_KEEP_CHANGES_DAYS`) |
+| `mensual` | El día 1, o la primera vez que arranques ese mes | No se borra |
+| `manual` | Cuando la pidas | No se borra |
+| `antes-de-restaurar` | Sola, justo antes de restaurar otra | No se borra |
 
-Las copias de más de 30 días (`BACKUP_KEEP_DAYS`) se borran, pero solo después de hacer una nueva con éxito. Para restaurar:
+Antes de dar por buena una copia, se restaura en una base de datos temporal y se comprueba que es igual a la real. Las copias
+`cambio` caducan de una en una, y nunca si son de las 10 más recientes o tienen más operaciones que la nueva.
+
+Para hacer una copia ahora mismo, por ejemplo antes de actualizar:
 
 ```sh
-docker compose stop auth portfolio
-docker compose exec -e COPIA=AAAAMMDD-HHMMSS backup sh -c 'for db in auth portfolio; do PGPASSWORD=$POSTGRES_PASSWORD pg_restore -h db -U $POSTGRES_USER -d erebor_$db --clean --if-exists /backups/erebor_$db-$COPIA.dump; done'
-docker compose start auth portfolio
+docker compose exec backup sh /app/backup.sh now
 ```
 
-Cambia `AAAAMMDD-HHMMSS` por la fecha y hora que aparecen en el nombre de los archivos. Funciona igual en PowerShell, Linux y macOS.
-Restaurar sustituye todo lo que haya en ese momento.
+> [!IMPORTANT]
+> Copia los `.tar` a otro sitio (un USB o la nube), al menos la mensual y la última tras registrar operaciones. Si pierdes el
+> portátil, solo podrás recuperar lo que hayas copiado fuera. Contienen datos de toda la familia: guárdalos en un sitio privado.
 
-Copia de vez en cuando la carpeta `backups` fuera del portátil (un USB o la nube).
+`docker compose ps` muestra `backup` como `unhealthy` si las copias fallan; `docker compose logs backup` dice por qué.
+
+### Restaurar
+
+Con la app en marcha:
+
+```sh
+docker compose exec backup sh /app/restore.sh                  # lista las copias
+docker compose exec backup sh /app/restore.sh NOMBRE.tar       # restaura una
+docker compose restart auth portfolio                          # imprescindible al terminar
+```
+
+Restaurar sustituye los datos de **todos** los usuarios. La copia se comprueba primero: si está dañada, no se cambia nada. Las parejas
+de archivos `.dump` de versiones anteriores también sirven: en vez del nombre, escribe su fecha y hora (`AAAAMMDD-HHMMSS`).
+
+En un **ordenador nuevo**, instala EREBOR como en [Puesta en marcha](#puesta-en-marcha), pon la copia en `backups` y restaura igual.
+No hace falta el `.env` antiguo, y cada uno entra con su contraseña de siempre.
 
 ## Arquitectura
 
@@ -170,7 +192,7 @@ flowchart LR
 | `auth`      | Usuarios, contraseñas (Argon2) y sesiones. Emite un JWT en una cookie `HttpOnly` + `SameSite=Strict`. Limita los intentos de inicio de sesión. |
 | `portfolio` | Operaciones, motor fiscal (FIFO, regla de 2 meses, IRPF) e informes. Valida el JWT; nunca ve contraseñas. |
 | `db`        | PostgreSQL 18. Cada servicio tiene su propia base de datos y su propio rol. |
-| `backup`    | Copia ambas bases en `./backups` cada domingo a las 12:00 y cuando alguien cierra sesión (se conservan 30 días). |
+| `backup`    | Copia ambas bases en `./backups` tras cada cambio, cada mes y cuando se le pide. Comprueba cada copia restaurándola. |
 
 ## Desarrollo
 
@@ -180,6 +202,9 @@ cd services/portfolio && pip install pytest && python -m pytest
 
 # Prueba de extremo a extremo contra el stack en marcha (crea y borra un usuario temporal)
 python scripts/smoke_test.py http://localhost:8080 admin <contraseña>
+
+# Copias de seguridad: las hace, daña y restaura en un stack propio con datos inventados
+python scripts/backup_test.py
 
 # Frontend con recarga en caliente (usa la API del stack de Docker)
 cd frontend && npm install && npm run dev

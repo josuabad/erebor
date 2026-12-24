@@ -20,13 +20,16 @@ python -m pytest tests/test_engine.py::test_two_month_rule_with_later_repurchase
 # End-to-end API check against the running stack (stdlib only; creates and deletes a temp user)
 python scripts/smoke_test.py http://localhost:8080 admin "<ADMIN_PASSWORD from .env>"
 
+# Backups: makes, damages, expires and restores copies in its own throwaway stack (needs Docker, about 2 min)
+python scripts/backup_test.py
+
 # Frontend
 cd frontend && npm run typecheck   # tsc -b (TypeScript 7)
 cd frontend && npm run build
 cd frontend && npm run dev         # Vite; proxies /api to the Docker gateway on EREBOR_PORT
 ```
 
-**Never run `docker compose down -v` on the default project**: it deletes the family's database. To test a change without touching real data, start a second stack with its own project name and env file (another `EREBOR_PORT`, other passwords). Leave `backup` out, because it writes to the same `./backups`:
+**Never run `docker compose down -v` on the default project**: it deletes the family's database. To test a change without touching real data, start a second stack with its own project name and env file (another `EREBOR_PORT`, other passwords). Leave `backup` out, or set `BACKUP_DIR` to another folder in that env file, because it writes to `./backups` by default:
 
 ```sh
 docker compose -p erebor-test --env-file <test.env> up -d --build --wait db auth portfolio gateway
@@ -42,7 +45,7 @@ Docker Compose runs five services: `db` (postgres:18-alpine), `auth`, `portfolio
 - **gateway** (`frontend/`): a multi-stage build. Node builds the React app, then nginx serves it and acts as the API gateway (`frontend/nginx.conf`). `/api/auth/*` goes to `auth`, `/api/portfolio/*` goes to `portfolio`, and any other `/api/*` returns 404. That is why the portfolio service's `/internal/*` routes cannot be reached from outside. nginx resolves upstreams at request time through Docker DNS (`resolver 127.0.0.11`), so the gateway starts even when a backend is down.
 - **auth** (`services/auth`): users, Argon2 hashing, a login throttle (in memory, per client IP + username) and JWT issuance. The JWT (HS256, shared `JWT_SECRET`) is stored in an `HttpOnly`, `SameSite=Strict` cookie named `erebor_session`. `GET /api/auth/me` re-issues the cookie, which gives sliding sessions. The first admin is created from `ADMIN_USERNAME`/`ADMIN_PASSWORD` only while the users table is empty. Deleting a user first calls `DELETE portfolio:/internal/users/{id}` with the `X-Internal-Key` header (`INTERNAL_API_KEY`) to purge that user's data.
 - **portfolio** (`services/portfolio`): trusts any valid JWT (`app/deps.py`) and scopes every query by `user_id` from the token. There is no foreign key across services. Each service owns its own database and role (`erebor_auth`, `erebor_portfolio`), created once by `services/db/01-create-databases.sh` on the first initialisation of the volume.
-- **backup** (`services/backup/backup.sh`): polls every 10 s and dumps both databases to `./backups` when the newest copy is older than the last Sunday 12:00 or than the latest `users.last_logout_at` (set by `POST /api/auth/logout`). The same rule covers start-up after a missed Sunday. Copies older than `BACKUP_KEEP_DAYS` are deleted only after a new one succeeds. The restore command is in the README and must keep working in PowerShell (no `<` redirection).
+- **backup** (`services/backup/`, mounted at `/app`): verified **full** copies of both databases, one `erebor-<UTC>-<kind>.tar` each (two `pg_dump -Fc` files, `manifiesto.txt`, `SHA256SUMS`, `LEEME.txt`). `backup.sh` polls every 10 s and compares `fingerprint()` (`lib.sh`: a hash of the rows of every table, except the login/logout and `updated_at` columns) with the last copy (`backups/.estado`). A difference makes a `cambio` copy after 2 quiet minutes, 10 at most, or at once on logout (`users.last_logout_at`) and on start-up. There is also a `mensual` copy per UTC month and `backup.sh now` (`manual`). A copy only gets its final name after being restored into `erebor_prueba_*` databases and matching the real data. Only `cambio` copies expire (`BACKUP_KEEP_CHANGES_DAYS`): one at most per new copy, never the newest `BACKUP_KEEP_MIN` (10) nor those with more operations than the new one. Old `erebor_*.dump` pairs are never deleted. `restore.sh` loads a copy into `erebor_nueva_*`, checks it, copies the current data and swaps the databases by renaming them in one transaction; `auth` and `portfolio` must be restarted afterwards so that Alembic runs. The commands in the README must keep working in PowerShell.
 
 The Postgres 18 image stores its data under `/var/lib/postgresql/18/docker`. The volume is therefore mounted at `/var/lib/postgresql`, not at `.../data`.
 
