@@ -139,6 +139,13 @@ class InstrumentLedger:
     def pending_deferred_loss_eur(self) -> Decimal:
         return sum((lot.deferred_eur for lot in self.open_lots), ZERO)
 
+    def pending_deferred_loss_on(self, on: date) -> Decimal:
+        """Losses of sales up to a day that are not computable yet at the end of that day.
+
+        The replacement shares may be bought after that day, so call it on a full ledger.
+        """
+        return sum((s.deferred_loss_eur - s.released_loss_eur for s in self.sales if s.date <= on), ZERO)
+
     @property
     def avg_price(self) -> Decimal:
         shares = self.shares

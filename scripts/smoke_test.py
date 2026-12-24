@@ -156,6 +156,32 @@ def main() -> None:
         user.raw("POST", "/api/portfolio/import", exported)
         check(user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"] == before, "export and import round trip")
 
+        # A loss of December with a repurchase in January belongs to the year the new shares are sold.
+        late = {**buy, "ticker": "LATE", "shares": "100", "price": "50", "fx_rate": "1", "order_number": None}
+        first = user.call(
+            "POST", "/api/portfolio/buys",
+            {**late, "trade_date": "2023-01-10", "amount_eur": "5000", "total_eur": "5000"}, expect=201,
+        )
+        user.call(
+            "POST", "/api/portfolio/buys",
+            {**late, "trade_date": "2024-01-20", "amount_eur": "4100", "total_eur": "4100"}, expect=201,
+        )
+        for day, amount in (("2023-12-15", "4000"), ("2024-06-01", "4500")):
+            user.call(
+                "POST", "/api/portfolio/sells",
+                {"instrument_id": first["instrument"]["id"], "trade_date": day, "shares": "100", "price": "40",
+                 "fx_rate": "1", "amount_eur": amount, "total_eur": amount},
+                expect=201,
+            )
+        tax = {y: user.call("GET", f"/api/portfolio/tax/{y}", expect=200) for y in (2023, 2024)}
+        check(
+            tax[2023]["sales_totals"]["STOCK"]["computable"] == "0.00"
+            and tax[2023]["pending_deferred_loss_eur"] == "1000.00"
+            and tax[2024]["sales_totals"]["STOCK"]["computable"] == "-600.00"
+            and tax[2024]["pending_deferred_loss_eur"] == "0.00",
+            "a repurchase in January defers a loss of December, counted once",
+        )
+
         # Data is per user: the admin sees nothing of it.
         check(admin.call("GET", "/api/portfolio/buys", expect=200) == [], "portfolios are isolated per user")
     finally:

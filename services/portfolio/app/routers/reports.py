@@ -219,7 +219,11 @@ def instrument_detail(instrument_id: int, user: User, db: DB) -> dict:
 def tax_report(user: User, db: DB, year: int = Path(ge=1990, le=2200)) -> dict:
     instruments = {i.id: i for i in db.scalars(select(Instrument).where(Instrument.user_id == user.id))}
     year_end = date(year, 12, 31)
-    ledgers = load_ledgers(db, user.id, until=year_end)
+    # Sales need the whole history: a purchase in January or February can defer a loss of
+    # November or December (two-month rule). Only the year-end holdings stop on 31 December.
+    ledgers = load_ledgers(db, user.id)
+    year_end_ledgers = load_ledgers(db, user.id, until=year_end)
+    pending = {iid: lg.pending_deferred_loss_on(year_end) for iid, lg in ledgers.items()}
 
     sales = []
     sale_results = []
@@ -286,14 +290,14 @@ def tax_report(user: User, db: DB, year: int = Path(ge=1990, le=2200)) -> dict:
     estimate = estimate_tax(year, events, sale_results)
 
     holdings = []
-    for iid, lg in ledgers.items():
+    for iid, lg in year_end_ledgers.items():
         if lg.shares > 0:
             holdings.append(
                 {
                     "instrument": _inst(instruments[iid]),
                     "shares": _s(lg.shares),
                     "cost_eur": _m(lg.cost_eur),
-                    "pending_deferred_loss_eur": _m(lg.pending_deferred_loss_eur),
+                    "pending_deferred_loss_eur": _m(pending[iid]),
                 }
             )
     holdings.sort(key=lambda h: Decimal(h["cost_eur"]), reverse=True)
@@ -317,7 +321,7 @@ def tax_report(user: User, db: DB, year: int = Path(ge=1990, le=2200)) -> dict:
         ],
         "year_end_holdings": holdings,
         "year_end_cost_eur": _m(holdings_cost),
-        "pending_deferred_loss_eur": _m(sum((lg.pending_deferred_loss_eur for lg in ledgers.values()), ZERO)),
+        "pending_deferred_loss_eur": _m(sum(pending.values(), ZERO)),
         "modelo_720_threshold_eur": _m(MODELO_720_THRESHOLD),
     }
 

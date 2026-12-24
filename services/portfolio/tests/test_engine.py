@@ -84,6 +84,18 @@ def test_two_month_rule_with_later_repurchase_defers_then_releases():
     assert second.computable_eur == 0
 
 
+def test_pending_deferred_loss_at_year_end_with_repurchase_in_january():
+    ledger = build_ledger(
+        1,
+        [buy(1, date(2024, 1, 10), "100", "5000"), buy(2, date(2025, 1, 20), "100", "4100")],
+        [sell(1, date(2024, 12, 15), "100", "4000"), sell(2, date(2025, 6, 1), "100", "4500")],
+    )
+    assert [s.computable_eur for s in ledger.sales] == [D("0"), D("-600")]
+    assert ledger.pending_deferred_loss_on(date(2024, 12, 14)) == D("0")
+    assert ledger.pending_deferred_loss_on(date(2024, 12, 31)) == D("1000")
+    assert ledger.pending_deferred_loss_on(date(2025, 12, 31)) == D("0")
+
+
 def test_two_month_rule_partial_repurchase_defers_proportionally():
     ledger = build_ledger(
         1,

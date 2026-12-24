@@ -120,7 +120,8 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 - **FIFO** (art. 37.2 LIRPF): en cada venta salen primero los títulos más antiguos del mismo valor.
 - **Valor de adquisición** = importe total con comisiones; **valor de transmisión** = importe neto recibido.
 - **Regla de los dos meses** (art. 33.5.f): la pérdida no se computa si hay recompra de valores homogéneos dos meses antes o
-  después; se integra cuando se venden esos títulos.
+  después; se integra cuando se venden esos títulos. Una recompra en enero o febrero también aplaza una pérdida del año
+  anterior: el informe de un año con ventas en noviembre o diciembre no es definitivo hasta que pasan esos dos meses.
 - **Compensación** (art. 49): las pérdidas compensan hasta el 25 % de los dividendos; el resto se arrastra 4 años.
 - **Escala del ahorro** por ejercicio (19 % … 30 % desde 2025).
 - **Doble imposición internacional** (art. 80): lo retenido en origen hasta el límite del convenio de cada país (configurable por
