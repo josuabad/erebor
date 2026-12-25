@@ -18,6 +18,7 @@ from ..schemas import (
     DividendOut,
     InstrumentOut,
     InstrumentUpdate,
+    NewBuyIn,
     SellIn,
     SellOut,
 )
@@ -148,7 +149,7 @@ def _apply_buy(buy: Buy, body: BuyIn, inst: Instrument) -> None:
 
 
 @router.post("/buys", response_model=BuyOut, status_code=status.HTTP_201_CREATED)
-def create_buy(body: BuyIn, user: User, db: DB) -> Buy:
+def create_buy(body: NewBuyIn, user: User, db: DB) -> Buy:
     inst = _upsert_instrument(db, user, body)
     buy = Buy(user_id=user.id)
     _apply_buy(buy, body, inst)
@@ -159,7 +160,7 @@ def create_buy(body: BuyIn, user: User, db: DB) -> Buy:
 
 
 @router.put("/buys/{buy_id}", response_model=BuyOut)
-def update_buy(buy_id: int, body: BuyIn, user: User, db: DB) -> Buy:
+def update_buy(buy_id: int, body: NewBuyIn, user: User, db: DB) -> Buy:
     buy = _owned(db, Buy, buy_id, user)
     old_instrument = buy.instrument_id
     inst = _upsert_instrument(db, user, body)

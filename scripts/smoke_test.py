@@ -68,9 +68,12 @@ def main() -> None:
         check(empty["quarters"] == [] and empty["totals"]["earned_total"] == "0.00", "empty portfolio has no quarters")
 
         buy = {
-            "kind": "STOCK", "ticker": "msft", "trade_date": "2024-01-10", "shares": "10", "price": "100",
+            "kind": "STOCK", "ticker": "msft", "name": "Microsoft", "trade_date": "2024-01-10", "shares": "10", "price": "100",
             "fx_rate": "0.92", "amount_eur": "920.00", "total_eur": "925.00", "order_number": "ORD-1",
         }
+        for missing in ("name", "order_number"):
+            user.call("POST", "/api/portfolio/buys", {**buy, missing: " "}, expect=422)
+        print("  ok  a buy without name or order number is rejected")
         b1 = user.call("POST", "/api/portfolio/buys", buy, expect=201)
         check(b1["instrument"]["ticker"] == "MSFT" and b1["fees_eur"] == "5.00", "stock buy registered")
         check(b1["order_number"] == "ORD-1", "order number saved")
@@ -157,7 +160,7 @@ def main() -> None:
         check(user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"] == before, "export and import round trip")
 
         # A loss of December with a repurchase in January belongs to the year the new shares are sold.
-        late = {**buy, "ticker": "LATE", "shares": "100", "price": "50", "fx_rate": "1", "order_number": None}
+        late = {**buy, "ticker": "LATE", "shares": "100", "price": "50", "fx_rate": "1", "order_number": "ORD-2"}
         first = user.call(
             "POST", "/api/portfolio/buys",
             {**late, "trade_date": "2023-01-10", "amount_eur": "5000", "total_eur": "5000"}, expect=201,

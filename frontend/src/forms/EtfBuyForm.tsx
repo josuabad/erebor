@@ -67,7 +67,7 @@ export function EtfBuyForm({ initial }: { initial?: Buy }) {
         fx_rate: '1',
         amount_eur: amountValue,
         total_eur: totalValue,
-        order_number: r.text('order_number') || null,
+        order_number: r.required('order_number'),
         notes: r.text('notes') || null,
       }
     },
@@ -227,7 +227,7 @@ export function EtfBuyForm({ initial }: { initial?: Buy }) {
         </div>
       </dl>
 
-      <OrderNumberField initial={initial?.order_number} />
+      <OrderNumberField initial={initial?.order_number} required error={e.order_number} />
 
       <Field.Root>
         <Field.Label optional="opcional">Notas</Field.Label>

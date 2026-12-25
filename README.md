@@ -92,8 +92,8 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
 
 | Operación | Campos |
 |-----------|--------|
-| Compra de acción | Fecha, ticker symbol, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
-| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker symbol, mercado, precio (€), importe de la operación (€), importe total (€), número de orden (opcional). La comisión se calcula: total − operación |
+| Compra de acción | Fecha, ticker symbol, nombre, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden |
+| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker symbol, mercado, precio (€), importe de la operación (€), importe total (€), número de orden. La comisión se calcula: total − operación |
 | Venta | Fecha, activo, títulos, precio (USD; € si es un ETF), cambio USD-EUR (solo acciones), importe bruto (€), importe neto recibido (€), número de orden (opcional) |
 | Dividendo | Fecha, activo, títulos, bruto (€), retención en origen (€), retención en España (€), neto (€) |
 
@@ -109,6 +109,7 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 
 - Solo se añaden operaciones: no se cambia ni se borra ninguna. Corregir una fila exportada e importarla crea otra operación.
 - Las que ya están registradas (mismos datos) se saltan. Si les faltaba el número de orden y el Excel lo trae, se completa.
+- Las compras nuevas necesitan nombre y número de orden. Las que ya estaban registradas sin ellos se saltan igualmente.
 - Si hay algún error, no se guarda nada; EREBOR indica la hoja, la fila y la columna.
 - El importe, el total, el neto y las retenciones pueden ir vacíos, igual que en los formularios.
 - El cambio USD-EUR se deja vacío en los ETFs, cuyo precio va en euros. También se reconocen los títulos de columna Ticker, Valor,
