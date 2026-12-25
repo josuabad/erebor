@@ -95,6 +95,18 @@ class BuyIn(BaseModel):
         return self
 
 
+class NewBuyIn(BuyIn):
+    """A purchase typed in the app. The import checks the same, but only on rows not registered yet."""
+
+    @model_validator(mode="after")
+    def _required(self) -> "NewBuyIn":
+        if not (self.name or "").strip():
+            raise ValueError("El nombre es obligatorio en las compras.")
+        if not (self.order_number or "").strip():
+            raise ValueError("El número de orden es obligatorio en las compras.")
+        return self
+
+
 class BuyOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

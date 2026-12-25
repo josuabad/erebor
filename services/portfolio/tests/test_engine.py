@@ -11,7 +11,9 @@ from app.fiscal.engine import (
     add_months,
     build_ledger,
     estimate_tax,
+    lots_for_sale,
     savings_tax,
+    takes_whole_lots,
 )
 
 
@@ -53,6 +55,39 @@ def test_cannot_sell_more_than_held():
 def test_buys_settle_before_sells_on_the_same_day():
     ledger = build_ledger(1, [buy(1, date(2024, 1, 1), "5", "500")], [sell(1, date(2024, 1, 1), "5", "600")])
     assert ledger.sales[0].gain_eur == D("100")
+
+
+BLOCKS = [
+    buy(1, date(2024, 1, 10), "10", "1000"),
+    buy(2, date(2024, 3, 10), "5", "600"),
+    buy(3, date(2024, 5, 10), "6", "900"),
+]
+
+
+def test_a_sale_takes_whole_purchases_from_the_oldest():
+    lots = lots_for_sale(1, BLOCKS, [], date(2024, 6, 1))
+    assert [lot.buy_id for lot in lots] == [1, 2, 3]
+    assert [n for n in range(1, 23) if takes_whole_lots(lots, D(n))] == [10, 15, 21]
+
+
+def test_lots_for_a_past_sale_ignore_later_operations():
+    sells = [sell(1, date(2024, 6, 1), "10", "1100")]
+    assert [lot.buy_id for lot in lots_for_sale(1, BLOCKS, sells, date(2024, 4, 1))] == [1, 2]
+    assert [lot.buy_id for lot in lots_for_sale(1, BLOCKS, sells, date(2024, 6, 1))] == [2, 3]
+
+
+def test_editing_a_sale_offers_its_own_lots_again():
+    day = date(2024, 6, 1)
+    sells = [sell(1, day, "10", "1100"), sell(2, day, "5", "700"), sell(3, day, "6", "950")]
+    assert [lot.buy_id for lot in lots_for_sale(1, BLOCKS, sells, day, sell_id=2)] == [2, 3]
+    # Moved to a later day, the other two sales go first.
+    assert [lot.shares for lot in lots_for_sale(1, BLOCKS, sells, date(2024, 7, 1), sell_id=2)] == [D("5")]
+
+
+def test_the_rest_of_a_purchase_sold_in_part_is_one_block():
+    lots = lots_for_sale(1, BLOCKS, [sell(1, date(2024, 6, 1), "4", "500")], date(2024, 7, 1))
+    assert (lots[0].shares, lots[0].cost_eur) == (D("6"), D("600"))
+    assert takes_whole_lots(lots, D("6")) and not takes_whole_lots(lots, D("10"))
 
 
 def test_loss_without_repurchase_is_computable():

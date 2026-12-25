@@ -8,7 +8,7 @@ import { IconBuy, IconCoins, IconLayers, IconSell } from '../components/icons'
 import { Page, PageHeader, PageSkeleton, Reveal } from '../components/ui'
 import { keys, useData } from '../lib/data'
 import { Link, useRouter } from '../lib/router'
-import type { Buy, Dividend, Sell } from '../lib/types'
+import type { Buy, Dividend, LotsToSell, Sell } from '../lib/types'
 import { NotFoundPage } from './NotFoundPage'
 
 export type Variant = 'compra-accion' | 'compra-etf' | 'venta' | 'dividendo'
@@ -16,7 +16,7 @@ export type Variant = 'compra-accion' | 'compra-etf' | 'venta' | 'dividendo'
 const VARIANTS: Record<Variant, { title: string; text: string; icon: ReactNode }> = {
   'compra-accion': { title: 'Compra de acciones', text: 'Fecha, ticker symbol, títulos, precio y cambio USD-EUR.', icon: <IconBuy /> },
   'compra-etf': { title: 'Compra de ETF', text: 'Fecha, títulos, valor, ISIN, ticker symbol, mercado e importes en euros.', icon: <IconLayers /> },
-  venta: { title: 'Venta', text: 'EREBOR calcula la ganancia o pérdida por FIFO.', icon: <IconSell /> },
+  venta: { title: 'Venta', text: 'Marca las compras que vendes: EREBOR calcula la comisión y el rendimiento.', icon: <IconSell /> },
   dividendo: { title: 'Dividendo', text: 'Bruto, retención en origen, en España y neto.', icon: <IconCoins /> },
 }
 
@@ -103,7 +103,8 @@ function EditBuy({ id }: { id: string }) {
 
 function EditSell({ id }: { id: string }) {
   const sell = useData<Sell>(keys.sell(id))
-  return <SellForm key={sell.id} initial={sell} />
+  const { lots } = useData<LotsToSell>(keys.lots(sell.instrument.id, sell.trade_date, sell.id))
+  return <SellForm key={sell.id} initial={sell} initialLots={lots} />
 }
 
 function EditDividend({ id }: { id: string }) {

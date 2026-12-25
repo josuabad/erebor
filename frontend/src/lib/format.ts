@@ -55,6 +55,11 @@ export const signed = (v: string | number) => {
   return value > 0 ? `+${eurFmt.format(value)}` : eurFmt.format(value)
 }
 
+export const signedPct = (v: number) => `${v > 0 ? '+' : ''}${pctFmt.format(v)}`
+
+/** Class of a result: gains in green, losses in red. */
+export const resultTone = (v: number | null) => (v === null || v === 0 ? undefined : v > 0 ? 'pos' : 'neg')
+
 export function todayIso(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

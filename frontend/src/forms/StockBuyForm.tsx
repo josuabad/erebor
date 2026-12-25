@@ -12,6 +12,8 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
   const stocks = instruments.filter((i) => i.kind === 'STOCK')
 
   const [ticker, setTicker] = useState(initial?.instrument.ticker ?? '')
+  // null = untouched: shows the name already known for the ticker.
+  const [typedName, setName] = useState<string | null>(initial?.instrument.name ?? null)
   const [shares, setShares] = useState(toInput(initial?.shares))
   const [price, setPrice] = useState(toInput(initial?.price))
   const [fx, setFx] = useState(toInput(initial?.fx_rate))
@@ -20,6 +22,7 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
 
   // Derived during render: no effects needed for the live hints.
   const known = instruments.find((i) => i.ticker === ticker.trim().toUpperCase())
+  const name = typedName ?? known?.name ?? ''
   const sharesN = n(shares)
   const priceN = n(price)
   const fxN = n(fx)
@@ -45,14 +48,14 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
       return {
         kind: 'STOCK',
         ticker: r.required('ticker').toUpperCase(),
-        name: r.text('name') || null,
+        name: r.required('name'),
         trade_date: r.required('trade_date'),
         shares: r.decimal('shares', { positive: true }),
         price: r.decimal('price'),
         fx_rate: r.decimal('fx_rate', { positive: true }),
         amount_eur: amountValue,
         total_eur: totalValue,
-        order_number: r.text('order_number') || null,
+        order_number: r.required('order_number'),
         notes: r.text('notes') || null,
       }
     },
@@ -97,15 +100,17 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
             <Field.Error />
           </Field.Root>
 
-          <Field.Root>
-            <Field.Label optional="opcional">Nombre</Field.Label>
+          <Field.Root error={e.name}>
+            <Field.Label>Nombre</Field.Label>
             <Field.Input
               name="name"
-              defaultValue={initial?.instrument.name ?? ''}
+              value={name}
+              onChange={(ev) => setName(ev.target.value)}
               placeholder="Microsoft…"
               maxLength={120}
             />
-            <Field.Hint>Solo para reconocerlo mejor en las listas.</Field.Hint>
+            <Field.Hint>El nombre de la empresa, para reconocerla en las listas.</Field.Hint>
+            <Field.Error />
           </Field.Root>
 
           <Field.Root error={e.trade_date}>
@@ -199,7 +204,7 @@ export function StockBuyForm({ initial }: { initial?: Buy }) {
         </div>
       </dl>
 
-      <OrderNumberField initial={initial?.order_number} />
+      <OrderNumberField initial={initial?.order_number} required error={e.order_number} />
 
       <Field.Root>
         <Field.Label optional="opcional">Notas</Field.Label>

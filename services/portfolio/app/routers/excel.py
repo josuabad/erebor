@@ -236,6 +236,11 @@ class _Importer:
                 continue
             if created:
                 self.apply_asset(inst)
+            # Only new purchases: older ones without these data must not block re-importing an export.
+            if not inst.name:
+                self.fail("buys", number, "«Nombre» es obligatorio en las compras.")
+            if not body.order_number:
+                self.fail("buys", number, "«Nº de orden» es obligatorio en las compras.")
             buy = Buy(user_id=self.user.id)
             _apply_buy(buy, body, inst)
             self.db.add(buy)

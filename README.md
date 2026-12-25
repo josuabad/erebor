@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="EREBOR: el registro de tu tesoro" width="100%">
+  <img src="imgs/banner.svg" alt="EREBOR: el registro de tu tesoro" width="100%">
 </p>
 
 <p align="center">
@@ -23,8 +23,8 @@ EREBOR registra compras, ventas y dividendos de **acciones y ETFs** y prepara lo
 España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia entra con su cuenta y ve solo su cartera.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/inicio-dark.png">
-  <img src="docs/inicio-light.png" alt="Página de Inicio: dinero invertido y ganado, reparto de la cartera y gráficos por trimestre">
+  <source media="(prefers-color-scheme: dark)" srcset="imgs/inicio-dark.png">
+  <img src="imgs/inicio-light.png" alt="Página de Inicio: dinero invertido y ganado, reparto de la cartera y gráficos por trimestre">
 </picture>
 
 ## Qué hace
@@ -33,14 +33,15 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
 - **Cartera:** filtros por tipo y por activo; todas las métricas se recalculan para lo que elijas.
 - **Fiscalidad:** informe por ejercicio con dividendos, retenciones, deducción por doble imposición, ganancias y pérdidas por
   **FIFO** con la **regla de los dos meses**, estimación de la base del ahorro y aviso del Modelo 720.
-- **Operaciones:** compras, ventas y dividendos, con ISIN validado y el número de orden del bróker.
+- **Operaciones:** compras, ventas y dividendos, con ISIN validado y el número de orden del bróker. En las ventas eliges qué
+  compras vendes y ves al momento la comisión y el rendimiento.
 - **Excel:** exporta todo o importa muchas operaciones de una vez.
 - **Modo claro y oscuro:** se elige en Ajustes, o sigue el del dispositivo.
 - **Privado:** tus datos no salen de tu casa. No se conecta a internet ni consulta cotizaciones.
 
 | Cartera, filtrada por un activo | Fiscalidad |
 |:---:|:---:|
-| <img src="docs/cartera.png" alt="Cartera filtrada por GOOGL"> | <img src="docs/fiscalidad.png" alt="Informe fiscal de un ejercicio"> |
+| <img src="imgs/cartera.png" alt="Cartera filtrada por GOOGL"> | <img src="imgs/fiscalidad.png" alt="Informe fiscal de un ejercicio"> |
 
 <sub>Las capturas usan datos inventados.</sub>
 
@@ -92,13 +93,21 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
 
 | Operación | Campos |
 |-----------|--------|
-| Compra de acción | Fecha, ticker symbol, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden (opcional) |
-| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker symbol, mercado, precio (€), importe de la operación (€), importe total (€), número de orden (opcional). La comisión se calcula: total − operación |
-| Venta | Fecha, activo, títulos, precio (USD; € si es un ETF), cambio USD-EUR (solo acciones), importe bruto (€), importe neto recibido (€), número de orden (opcional) |
+| Compra de acción | Fecha, ticker symbol, nombre, títulos, precio (USD), cambio USD-EUR, importe de la operación (€), importe total con comisiones (€), número de orden |
+| Compra de ETF | Fecha, títulos, valor (nombre), ISIN (12 caracteres, con dígito de control), ticker symbol, mercado, precio (€), importe de la operación (€), importe total (€), número de orden. La comisión se calcula: total − operación |
+| Venta | Activo, compras que vendes, fecha, capital de venta (€), precio de venta (USD; € si es un ETF), ingreso en cuenta (€), cambio USD-EUR (solo acciones), número de orden (opcional). La comisión y el rendimiento se calculan |
 | Dividendo | Fecha, activo, títulos, bruto (€), retención en origen (€), retención en España (€), neto (€) |
 
-Si dejas vacíos el importe de la operación, el total o el neto, EREBOR los calcula (títulos × precio × cambio, sin comisiones,
-bruto − retenciones). Acepta números con coma o punto decimal (`1.234,56` o `1234.56`).
+En una venta marcas las **compras que vendes**, enteras y de la más antigua a la más reciente (FIFO): no hay ventas parciales.
+EREBOR calcula:
+
+- **Comisión** = capital de venta − ingreso en cuenta.
+- **Rendimiento (€)** = ingreso en cuenta − total de las compras vendidas.
+- **Rendimiento (%)** = ingreso en cuenta × 100 ÷ total de las compras vendidas − 100.
+
+En compras y dividendos, si dejas vacíos el importe de la operación, el total o el neto, EREBOR los calcula (títulos × precio ×
+cambio, sin comisiones, bruto − retenciones). En las ventas, todos los importes son obligatorios.
+Acepta números con coma o punto decimal (`1.234,56` o `1234.56`).
 
 El **cambio USD-EUR** son euros por un dólar (≈ 0,92). Si tu bróker muestra EUR/USD (≈ 1,09), el formulario ofrece invertirlo.
 Para acciones que cotizan en euros, usa 1. Los ETFs se registran siempre en euros, sin cambio.
@@ -109,8 +118,10 @@ Exportar descarga un `.xlsx` con las hojas Compras, Ventas, Dividendos y Activos
 
 - Solo se añaden operaciones: no se cambia ni se borra ninguna. Corregir una fila exportada e importarla crea otra operación.
 - Las que ya están registradas (mismos datos) se saltan. Si les faltaba el número de orden y el Excel lo trae, se completa.
+- Las compras nuevas necesitan nombre y número de orden. Las que ya estaban registradas sin ellos se saltan igualmente.
 - Si hay algún error, no se guarda nada; EREBOR indica la hoja, la fila y la columna.
-- El importe, el total, el neto y las retenciones pueden ir vacíos, igual que en los formularios.
+- El importe, el total, el neto y las retenciones pueden ir vacíos: se calculan.
+- Se aceptan ventas de parte de una compra, para poder recuperar exportaciones antiguas.
 - El cambio USD-EUR se deja vacío en los ETFs, cuyo precio va en euros. También se reconocen los títulos de columna Ticker, Valor,
   Importe operación e Importe total.
 - La hoja Activos (país y convenio) solo se usa para activos que aún no tienes.

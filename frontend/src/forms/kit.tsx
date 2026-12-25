@@ -175,10 +175,19 @@ export function FormShell({
   )
 }
 
-export function OrderNumberField({ initial }: { initial?: string | null }) {
+/** Required on purchases (pass `error`), optional on sales. */
+export function OrderNumberField({
+  initial,
+  required,
+  error,
+}: {
+  initial?: string | null
+  required?: boolean
+  error?: string
+}) {
   return (
-    <Field.Root>
-      <Field.Label optional="opcional">Número de orden</Field.Label>
+    <Field.Root error={error}>
+      <Field.Label optional={required ? undefined : 'opcional'}>Número de orden</Field.Label>
       <Field.Input
         name="order_number"
         defaultValue={initial ?? ''}
@@ -189,6 +198,7 @@ export function OrderNumberField({ initial }: { initial?: string | null }) {
         translate="no"
       />
       <Field.Hint>El que da tu bróker, para localizar la operación en su extracto.</Field.Hint>
+      <Field.Error />
     </Field.Root>
   )
 }
