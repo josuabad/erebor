@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="EREBOR: el registro de tu tesoro" width="100%">
+  <img src="imgs/banner.svg" alt="EREBOR: el registro de tu tesoro" width="100%">
 </p>
 
 <p align="center">
@@ -23,8 +23,8 @@ EREBOR registra compras, ventas y dividendos de **acciones y ETFs** y prepara lo
 España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia entra con su cuenta y ve solo su cartera.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/inicio-dark.png">
-  <img src="docs/inicio-light.png" alt="Página de Inicio: dinero invertido y ganado, reparto de la cartera y gráficos por trimestre">
+  <source media="(prefers-color-scheme: dark)" srcset="imgs/inicio-dark.png">
+  <img src="imgs/inicio-light.png" alt="Página de Inicio: dinero invertido y ganado, reparto de la cartera y gráficos por trimestre">
 </picture>
 
 ## Qué hace
@@ -40,7 +40,7 @@ España (IRPF). Se instala en un ordenador de casa y cada miembro de la familia 
 
 | Cartera, filtrada por un activo | Fiscalidad |
 |:---:|:---:|
-| <img src="docs/cartera.png" alt="Cartera filtrada por GOOGL"> | <img src="docs/fiscalidad.png" alt="Informe fiscal de un ejercicio"> |
+| <img src="imgs/cartera.png" alt="Cartera filtrada por GOOGL"> | <img src="imgs/fiscalidad.png" alt="Informe fiscal de un ejercicio"> |
 
 <sub>Las capturas usan datos inventados.</sub>
 

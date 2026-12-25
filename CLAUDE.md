@@ -81,6 +81,6 @@ React 19.3, no framework or router library. Data fetching uses SWR. Styling is p
 
 The project uses the agent skills `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-view-transitions` and `web-design-guidelines`. They are pinned in `skills-lock.json` and installed locally in `.claude/skills/` and `.agents/skills/`, which are git-ignored, so a fresh clone does not have them. The frontend was built to follow them: compound components such as `Field.*`, contexts consumed with `use()`, derived state computed during render instead of in effects, accessible labels, and `prefers-reduced-motion` support. Keep to them when changing the UI.
 
-### README images (`docs/`)
+### README images (`imgs/`)
 
 `banner.svg` is the mountain from `LoginPage.tsx` with its text converted to outlines, because GitHub does not load web fonts. The screenshots (`inicio-light.png`, `inicio-dark.png`, `cartera.png`, `fiscalidad.png`) use made-up data: retake them on a test stack, never from a real portfolio.
