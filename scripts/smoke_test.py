@@ -68,15 +68,19 @@ def main() -> None:
         check(empty["quarters"] == [] and empty["totals"]["earned_total"] == "0.00", "empty portfolio has no quarters")
 
         buy = {
-            "kind": "STOCK", "ticker": "msft", "name": "Microsoft", "trade_date": "2024-01-10", "shares": "10", "price": "100",
-            "fx_rate": "0.92", "amount_eur": "920.00", "total_eur": "925.00", "order_number": "ORD-1",
+            "kind": "STOCK", "ticker": "msft", "name": "Microsoft", "trade_date": "2024-01-10", "shares": "6", "price": "100",
+            "fx_rate": "0.92", "amount_eur": "552.00", "total_eur": "555.00", "order_number": "ORD-1",
         }
         for missing in ("name", "order_number"):
             user.call("POST", "/api/portfolio/buys", {**buy, missing: " "}, expect=422)
         print("  ok  a buy without name or order number is rejected")
         b1 = user.call("POST", "/api/portfolio/buys", buy, expect=201)
-        check(b1["instrument"]["ticker"] == "MSFT" and b1["fees_eur"] == "5.00", "stock buy registered")
+        check(b1["instrument"]["ticker"] == "MSFT" and b1["fees_eur"] == "3.00", "stock buy registered")
         check(b1["order_number"] == "ORD-1", "order number saved")
+        b2 = user.call(
+            "POST", "/api/portfolio/buys",
+            {**buy, "trade_date": "2024-02-10", "shares": "4", "amount_eur": "368.00", "total_eur": "370.00"}, expect=201,
+        )
 
         user.call("POST", "/api/portfolio/buys", {**buy, "kind": "ETF", "isin": "IE00B4L5Y983"}, expect=409)
         print("  ok  same ticker with another kind is rejected")
@@ -84,7 +88,8 @@ def main() -> None:
         print("  ok  ETF without ISIN is rejected")
         etf = user.call(
             "POST", "/api/portfolio/buys",
-            {**buy, "kind": "ETF", "ticker": "IWDA", "isin": "IE00B4L5Y983", "market": "Xetra", "price": "92", "fx_rate": "1", "total_eur": "925.00"},
+            {**buy, "kind": "ETF", "ticker": "IWDA", "isin": "IE00B4L5Y983", "market": "Xetra", "shares": "10",
+             "price": "92", "fx_rate": "1", "amount_eur": "920.00", "total_eur": "925.00"},
             expect=201,
         )
         check(etf["instrument"]["country"] == "IE", "ETF country taken from ISIN")
@@ -98,13 +103,30 @@ def main() -> None:
             expect=409,
         )
         print("  ok  overselling is rejected")
-        sale = user.call(
-            "POST", "/api/portfolio/sells",
-            {"instrument_id": iid, "trade_date": "2025-06-10", "shares": "4", "price": "120", "fx_rate": "0.90",
-             "amount_eur": "432.00", "total_eur": "427.00"},
-            expect=201,
-        )
-        check(sale["cost_eur"] == "370.00" and sale["gain_eur"] == "57.00", "FIFO gain = 427 - 4/10*925 = 57")
+        lots = user.call("GET", f"/api/portfolio/instruments/{iid}/lots?on=2025-06-10", expect=200)["lots"]
+        check([lot["buy_id"] for lot in lots] == [b1["id"], b2["id"]], "purchases to sell, oldest first")
+        lots = user.call("GET", f"/api/portfolio/instruments/{iid}/lots?on=2024-02-01", expect=200)["lots"]
+        check([lot["buy_id"] for lot in lots] == [b1["id"]], "a past sale cannot use later purchases")
+        body = {"instrument_id": iid, "trade_date": "2025-06-10", "shares": "6", "price": "114.26", "fx_rate": "0.90",
+                "amount_eur": "617.00", "total_eur": "612.00"}
+        for shares in ("4", "5", "7"):
+            user.call("POST", "/api/portfolio/sells", {**body, "shares": shares}, expect=409)
+        print("  ok  a sale of part of a purchase is rejected")
+        sale = user.call("POST", "/api/portfolio/sells", body, expect=201)
+        check(sale["cost_eur"] == "555.00" and sale["gain_eur"] == "57.00", "FIFO gain = 612 - 555 = 57")
+        path = f"/api/portfolio/sells/{sale['id']}"
+        lots = user.call("GET", f"/api/portfolio/instruments/{iid}/lots?on=2025-06-10&sell={sale['id']}", expect=200)["lots"]
+        check([lot["shares"][0] for lot in lots] == ["6", "4"], "editing a sale offers its purchases again")
+        check(user.call("PUT", path, {**body, "shares": "10"}, expect=200)["cost_eur"] == "925.00", "a sale of two purchases")
+        user.call("PUT", path, {**body, "shares": "7"}, expect=409)
+        user.call("PUT", path, body, expect=200)
+        # With 8 shares in the first purchase, the sale of 6 is like the partial ones registered in older versions.
+        user.call("PUT", f"/api/portfolio/buys/{b1['id']}", {**buy, "shares": "8"}, expect=200)
+        user.call("PUT", path, {**body, "notes": "x"}, expect=200)
+        user.call("PUT", path, {**body, "shares": "5"}, expect=409)
+        user.call("PUT", f"/api/portfolio/buys/{b1['id']}", buy, expect=200)
+        user.call("PUT", path, body, expect=200)
+        print("  ok  an old partial sale can be edited, but not its shares")
 
         user.call("DELETE", f"/api/portfolio/buys/{b1['id']}", expect=409)
         print("  ok  deleting a buy a sale depends on is rejected")
@@ -122,21 +144,21 @@ def main() -> None:
         summary = user.call("GET", "/api/portfolio/summary", expect=200)
         check(summary["totals"]["positions"] == 2, "summary lists both positions")
         quarters = {(q["year"], q["quarter"]): q for q in summary["quarters"]}
-        check(quarters[2024, 1]["invested_eur"] == "1850.00", "quarterly investment adds both buys")
+        check(quarters[2024, 1]["invested_eur"] == "1850.00", "quarterly investment adds every buy")
         check(
             quarters[2025, 2]["earned_eur"] == "57.00" and quarters[2025, 1]["earned_eur"] == "5.42",
             "quarterly earnings: sale gain and net dividend",
         )
         check(summary["totals"]["earned_total"] == "62.42", "total earned = 57 + 5.42")
         detail = user.call("GET", f"/api/portfolio/instruments/{iid}/detail", expect=200)
-        check(detail["shares"] == "6", "instrument detail holds 6 shares")
+        check(detail["shares"] == "4", "instrument detail holds 4 shares")
         holdings = user.call("GET", "/api/portfolio/holdings?on=2024-03-01", expect=200)
         check(holdings.get(str(iid)) == "10.00000000" or holdings.get(str(iid)) == "10", "holdings on a date")
 
         only = user.call("GET", f"/api/portfolio/summary?instrument={iid}", expect=200)
         check(
-            only["totals"]["invested_eur"] == "555.00" and only["totals"]["earned_total"] == "62.42"
-            and only["totals"]["fees_eur"] == "10.00" and only["totals"]["weight"] == "0.3750",
+            only["totals"]["invested_eur"] == "370.00" and only["totals"]["earned_total"] == "62.42"
+            and only["totals"]["fees_eur"] == "10.00" and only["totals"]["weight"] == "0.2857",
             "summary filtered by one asset",
         )
         etfs = user.call("GET", "/api/portfolio/summary?kind=ETF", expect=200)
@@ -146,7 +168,7 @@ def main() -> None:
         report = json.loads(user.raw("POST", "/api/portfolio/import", exported))
         check(
             report["added"] == {"buys": 0, "sells": 0, "dividends": 0}
-            and report["skipped"] == {"buys": 2, "sells": 1, "dividends": 1} and not report["errors"],
+            and report["skipped"] == {"buys": 3, "sells": 1, "dividends": 1} and not report["errors"],
             "importing your own export adds nothing",
         )
         before = user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"]
@@ -154,7 +176,7 @@ def main() -> None:
             for op in user.call("GET", f"/api/portfolio/{kind}", expect=200):
                 user.call("DELETE", f"/api/portfolio/{kind}/{op['id']}", expect=204)
         preview = json.loads(user.raw("POST", "/api/portfolio/import?dry_run=true", exported))
-        check(preview["added"] == {"buys": 2, "sells": 1, "dividends": 1}, "import preview counts the operations")
+        check(preview["added"] == {"buys": 3, "sells": 1, "dividends": 1}, "import preview counts the operations")
         check(user.call("GET", "/api/portfolio/buys", expect=200) == [], "import preview saves nothing")
         user.raw("POST", "/api/portfolio/import", exported)
         check(user.call("GET", "/api/portfolio/tax/2025", expect=200)["estimate"] == before, "export and import round trip")

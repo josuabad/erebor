@@ -915,6 +915,11 @@ a.ticker:hover .ticker-symbol {
   font-size: 12.5px;
 }
 
+.gain-pct {
+  display: block;
+  font-size: 12.5px;
+}
+
 /* ============================================================ forms */
 .form {
   display: grid;
@@ -1038,6 +1043,111 @@ a.ticker:hover .ticker-symbol {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+}
+
+.hint-warn {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Purchases to sell, one per row; the whole row is the label of its checkbox. */
+.lots-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+
+.lots-all {
+  font-size: 13.5px;
+}
+
+.lots {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  list-style: none;
+  overflow: hidden;
+}
+
+.lots li + li {
+  border-top: 1px solid var(--border);
+}
+
+.lot {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 52px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.lot input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--gold-fill);
+  cursor: inherit;
+}
+
+.lot-main {
+  overflow-wrap: anywhere;
+}
+
+.lot-figure {
+  text-align: right;
+}
+
+.lot:hover {
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+
+.lot:has(:checked) {
+  background: var(--gold-wash);
+}
+
+.lot:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.lot:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.lot:has(:disabled:not(:checked)) {
+  color: var(--text-3);
+}
+
+.lots ~ .alert,
+.lots-total {
+  margin-top: 12px;
+}
+
+.lots-total {
+  font-size: 14px;
+}
+
+/* On a phone, the figures share a second line under the date. */
+@media (max-width: 520px) {
+  .lot {
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .lot-main {
+    grid-column: 2 / -1;
+  }
+
+  .lot-main + .lot-figure {
+    grid-column: 2;
+    text-align: left;
+  }
 }
 
 .form-actions {

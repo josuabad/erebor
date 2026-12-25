@@ -12,9 +12,11 @@ from .fiscal.engine import (
     BuyEvent,
     DividendEvent,
     InstrumentLedger,
+    OpenLot,
     OversoldError,
     SellEvent,
     build_ledger,
+    lots_for_sale,
 )
 from .models import Buy, Dividend, Instrument, Sell
 
@@ -24,12 +26,9 @@ def _fmt_shares(value) -> str:
     return text.replace(".", ",")
 
 
-def load_ledgers(
-    db: Session,
-    user_id: uuid.UUID,
-    instrument_ids: set[int] | None = None,
-    until: date | None = None,
-) -> dict[int, InstrumentLedger]:
+def _load_events(
+    db: Session, user_id: uuid.UUID, instrument_ids: set[int] | None
+) -> tuple[dict[int, list[BuyEvent]], dict[int, list[SellEvent]]]:
     buys_q = select(Buy).where(Buy.user_id == user_id)
     sells_q = select(Sell).where(Sell.user_id == user_id)
     if instrument_ids is not None:
@@ -44,9 +43,25 @@ def load_ledgers(
         buys[b.instrument_id].append(BuyEvent(b.id, b.instrument_id, b.trade_date, b.shares, b.total_eur, price))
     for s in db.scalars(sells_q):
         sells[s.instrument_id].append(SellEvent(s.id, s.instrument_id, s.trade_date, s.shares, s.total_eur))
+    return buys, sells
 
+
+def load_ledgers(
+    db: Session,
+    user_id: uuid.UUID,
+    instrument_ids: set[int] | None = None,
+    until: date | None = None,
+) -> dict[int, InstrumentLedger]:
+    buys, sells = _load_events(db, user_id, instrument_ids)
     ids = set(buys) | set(sells)
     return {iid: build_ledger(iid, buys[iid], sells[iid], until) for iid in ids}
+
+
+def load_lots_for_sale(
+    db: Session, user_id: uuid.UUID, instrument_id: int, on: date, sell_id: int | None = None
+) -> list[OpenLot]:
+    buys, sells = _load_events(db, user_id, {instrument_id})
+    return lots_for_sale(instrument_id, buys[instrument_id], sells[instrument_id], on, sell_id)
 
 
 def ensure_consistent(db: Session, user_id: uuid.UUID, instrument_id: int) -> InstrumentLedger | None:

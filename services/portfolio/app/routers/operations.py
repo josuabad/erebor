@@ -7,9 +7,9 @@ from sqlalchemy import exists, extract, select
 from sqlalchemy.orm import Session
 
 from ..deps import DB, User
-from ..fiscal.engine import money
+from ..fiscal.engine import money, takes_whole_lots
 from ..fiscal.reference import treaty_rate_for
-from ..ledger import ensure_consistent, load_ledgers
+from ..ledger import ensure_consistent, load_ledgers, load_lots_for_sale
 from ..models import Buy, Dividend, Instrument, Sell
 from ..schemas import (
     BuyIn,
@@ -212,6 +212,53 @@ def get_sell(sell_id: int, user: User, db: DB) -> SellOut:
     return _with_result([_owned(db, Sell, sell_id, user)], db, user)[0]
 
 
+@router.get("/instruments/{instrument_id}/lots")
+def lots_to_sell(
+    instrument_id: int,
+    user: User,
+    db: DB,
+    on: date = Query(default_factory=date.today),
+    sell: int | None = Query(default=None),
+) -> dict:
+    """Purchases a sale on a day can use, oldest first. `sell` is the sale being edited."""
+    inst = _instrument(db, instrument_id, user)
+    if sell is not None:
+        _owned(db, Sell, sell, user)
+    lots = load_lots_for_sale(db, user.id, inst.id, on, sell)
+    buys = {b.id: b for b in db.scalars(select(Buy).where(Buy.id.in_([lot.buy_id for lot in lots])))}
+    return {
+        "instrument_id": inst.id,
+        "on": on.isoformat(),
+        "lots": [
+            {
+                "buy_id": lot.buy_id,
+                "date": lot.date.isoformat(),
+                "shares": f"{lot.shares:f}",
+                "bought_shares": f"{buys[lot.buy_id].shares:f}",
+                "price": f"{lot.price:f}",
+                "cost_eur": f"{lot.cost_eur:f}",
+                "order_number": buys[lot.buy_id].order_number,
+            }
+            for lot in lots
+        ],
+    }
+
+
+def _sells_whole_lots(db: Session, sell: Sell) -> bool:
+    lots = load_lots_for_sale(db, sell.user_id, sell.instrument_id, sell.trade_date, sell.id)
+    return takes_whole_lots(lots, sell.shares)
+
+
+def _require_whole_lots(db: Session, sell: Sell) -> None:
+    """Sales typed in the app. The import does not check it: older exports have partial sales."""
+    if not _sells_whole_lots(db, sell):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Solo se pueden vender compras enteras, de la más antigua a la más reciente. "
+            "Revisa las compras marcadas y la fecha.",
+        )
+
+
 def _apply_sell(sell: Sell, body: SellIn) -> None:
     sell.instrument_id = body.instrument_id
     sell.trade_date = body.trade_date
@@ -231,6 +278,7 @@ def create_sell(body: SellIn, user: User, db: DB) -> SellOut:
     _apply_sell(sell, body)
     db.add(sell)
     ensure_consistent(db, user.id, body.instrument_id)
+    _require_whole_lots(db, sell)
     db.commit()
     db.refresh(sell)
     return _with_result([sell], db, user)[0]
@@ -241,8 +289,13 @@ def update_sell(sell_id: int, body: SellIn, user: User, db: DB) -> SellOut:
     sell = _owned(db, Sell, sell_id, user)
     _instrument(db, body.instrument_id, user)
     old_instrument = sell.instrument_id
+    same_shares = (sell.instrument_id, sell.shares) == (body.instrument_id, body.shares)
+    # A partial sale registered before this rule can still have its other data corrected.
+    keeps_partial = same_shares and not _sells_whole_lots(db, sell)
     _apply_sell(sell, body)
     ensure_consistent(db, user.id, body.instrument_id)
+    if not keeps_partial:
+        _require_whole_lots(db, sell)
     if old_instrument != body.instrument_id:
         ensure_consistent(db, user.id, old_instrument)
     db.commit()

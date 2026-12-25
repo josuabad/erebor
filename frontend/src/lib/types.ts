@@ -139,6 +139,25 @@ export interface Lot {
   deferred_loss_eur: Decimal
 }
 
+/** A purchase a sale can use: `shares` and `cost_eur` are what earlier sales left of it. */
+export interface SellableLot {
+  buy_id: number
+  date: string
+  shares: Decimal
+  bought_shares: Decimal
+  /** USD for stocks, EUR for ETFs. */
+  price: Decimal
+  cost_eur: Decimal
+  order_number: string | null
+}
+
+export interface LotsToSell {
+  instrument_id: number
+  on: string
+  /** Oldest first. */
+  lots: SellableLot[]
+}
+
 export interface InstrumentDetail {
   instrument: Instrument
   country_name: string

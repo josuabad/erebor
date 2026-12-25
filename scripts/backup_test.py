@@ -121,7 +121,7 @@ def check(condition: bool, message: str) -> None:
 
 
 BUY = {
-    "kind": "STOCK", "ticker": "MSFT", "trade_date": "2025-01-10", "shares": "10.12345678", "price": "100.5",
+    "kind": "STOCK", "ticker": "MSFT", "name": "Microsoft", "order_number": "ORD-1", "trade_date": "2025-01-10", "shares": "10.12345678", "price": "100.5",
     "fx_rate": "0.92345678", "amount_eur": "920.00", "total_eur": "925.00", "notes": "Año, ñandú y €\nlínea 2",
 }
 
@@ -147,7 +147,7 @@ def run_terminal(stack: Stack) -> None:
     first = ana("POST", f"{API}/buys", buy)
     second = ana("POST", f"{API}/buys", {**buy, "ticker": "KO"})
     asset = first["instrument"]["id"]
-    sale = {"instrument_id": asset, "trade_date": "2025-06-10", "shares": "4", "price": "120", "fx_rate": "0.9",
+    sale = {"instrument_id": asset, "trade_date": "2025-06-10", "shares": buy["shares"], "price": "120", "fx_rate": "0.9",
             "amount_eur": "432.00", "total_eur": "427.00"}
     ana("POST", f"{API}/sells", sale)
     ana("POST", f"{API}/dividends", {
@@ -191,7 +191,7 @@ def run_terminal(stack: Stack) -> None:
     check("La app ya funciona" in out, "after a restore, auth and portfolio restart on their own")
     check(snapshot(stack, "ana") == original, "restoring brings back every operation and the tax report")
     check(len(stack.files("antes-de-restaurar")) == 1, "the data before the restore was copied")
-    check(Client(stack, "ana")("POST", f"{API}/sells", {**sale, "shares": "1"})["shares"] is not None, "new operations can be saved")
+    check(Client(stack, "ana")("POST", f"{API}/sells", {**sale, "instrument_id": second["instrument"]["id"]})["shares"] is not None, "new operations can be saved")
 
     version = "psql -U $POSTGRES_USER -d erebor_portfolio -qAtc \"UPDATE alembic_version SET version_num = '%s' RETURNING 1\""
     current = stack.compose("exec", "-T", "db", "sh", "-c", "psql -U $POSTGRES_USER -d erebor_portfolio -qAtc 'SELECT version_num FROM alembic_version'").split()[1]

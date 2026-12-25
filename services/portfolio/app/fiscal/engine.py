@@ -237,6 +237,31 @@ def build_ledger(
     return InstrumentLedger(instrument_id, lots, sales)
 
 
+def lots_for_sale(
+    instrument_id: int,
+    buys: Iterable[BuyEvent],
+    sells: Iterable[SellEvent],
+    on: date,
+    sell_id: int | None = None,
+) -> list[OpenLot]:
+    """Open lots, oldest first, that a sale on a day finds: those left by the sales before it.
+
+    `sell_id` is the sale being edited: it does not count, nor do later sales of the same day.
+    A new sale goes after all the sales of its day.
+    """
+    before = [s for s in sells if s.date < on or (s.date == on and (sell_id is None or s.id < sell_id))]
+    return build_ledger(instrument_id, buys, (s for s in before if s.id != sell_id), on).open_lots
+
+
+def takes_whole_lots(lots: Iterable[OpenLot], shares: Decimal) -> bool:
+    """Whether selling these shares uses up every lot it touches."""
+    for lot in lots:
+        if shares <= 0:
+            break
+        shares -= lot.shares
+    return shares == 0
+
+
 def _apply_two_month_rule(
     sale: SaleResult,
     buys: Sequence[BuyEvent],

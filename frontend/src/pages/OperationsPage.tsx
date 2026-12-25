@@ -4,7 +4,7 @@ import { IconBuy, IconCoins, IconEdit, IconPlus, IconSell, IconSheet, IconTrash 
 import { Empty, KindBadge, Page, PageHeader, PageSkeleton, Reveal, Ticker } from '../components/ui'
 import { api } from '../lib/api'
 import { keys, prefetch, refreshPortfolio, useData } from '../lib/data'
-import { date, eur, num, rate, signed, tradePrice } from '../lib/format'
+import { date, eur, num, rate, resultTone, signed, signedPct, tradePrice } from '../lib/format'
 import { Link, useRouter, withQuery } from '../lib/router'
 import type { Buy, Dividend, Sell } from '../lib/types'
 
@@ -253,6 +253,7 @@ function SellsTable({ year }: { year: string | null }) {
             <th scope="col">Activo</th>
             <th scope="col" className="r">Títulos</th>
             <th scope="col" className="r">Precio</th>
+            <th scope="col" className="r">Comisión</th>
             <th scope="col" className="r">Neto recibido</th>
             <th scope="col" className="r">Coste FIFO</th>
             <th scope="col" className="r">Ganancia</th>
@@ -270,10 +271,10 @@ function SellsTable({ year }: { year: string | null }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={6}>
+            <td colSpan={7}>
               {sells.length} {sells.length === 1 ? 'venta' : 'ventas'} · resultado computable
             </td>
-            <td className={`r num ${computable < 0 ? 'neg' : 'pos'}`}>{signed(computable)}</td>
+            <td className={`r num ${resultTone(computable) ?? ''}`}>{signed(computable)}</td>
             <td />
           </tr>
         </tfoot>
@@ -285,6 +286,7 @@ function SellsTable({ year }: { year: string | null }) {
 function SellRow({ sell }: { sell: Sell }) {
   const remove = useDelete(`/api/portfolio/sells/${sell.id}`, 'Venta eliminada')
   const gain = Number(sell.gain_eur ?? 0)
+  const cost = Number(sell.cost_eur ?? 0)
   const deferred = sell.computable_eur !== null && sell.gain_eur !== null && sell.computable_eur !== sell.gain_eur
   return (
     <tr>
@@ -297,10 +299,12 @@ function SellRow({ sell }: { sell: Sell }) {
       </td>
       <td className="r num">{num(sell.shares)}</td>
       <td className="r num">{tradePrice(sell)}</td>
+      <td className="r num muted">{eur(sell.fees_eur)}</td>
       <td className="r num">{eur(sell.total_eur)}</td>
       <td className="r num">{eur(sell.cost_eur)}</td>
-      <td className={`r num ${gain < 0 ? 'neg' : 'pos'}`}>
+      <td className={`r num ${resultTone(gain) ?? ''}`}>
         {signed(gain)}
+        {cost > 0 ? <span className="gain-pct">{signedPct(gain / cost)}</span> : null}
         {deferred ? (
           <span className="cell-sub">Computable {signed(sell.computable_eur ?? 0)}</span>
         ) : null}
